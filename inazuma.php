@@ -41,8 +41,8 @@
           </div>
         </details>
         <a href="about.php">ABOUT US</a>
-        <a href="bookings.php">MY BOOKINGS</a>
-        <a href="about.php#contact" class="btn-contact">CONTACT</a>
+        <a href="about.php#contact">CONTACT</a>
+        <a href="#" class="btn-login">LOGIN / REGISTER</a>
       </nav>
     </header>
   </div>

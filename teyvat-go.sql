@@ -11,7 +11,7 @@ DROP TABLE IF EXISTS packages;
 DROP TABLE IF EXISTS users;
 SET FOREIGN_KEY_CHECKS = 1;
 
--- 1. USERS / ADMINS TABLE
+-- 1. USERS / ADMINS TABLEgit stash
 -- Stores the Agency Director and regional branch coordinators
 CREATE TABLE users (
   user_id INT AUTO_INCREMENT PRIMARY KEY,

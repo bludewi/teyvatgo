@@ -6,7 +6,7 @@ if (session_status() === PHP_SESSION_NONE) {
 $host = 'localhost';
 $dbname = 'teyvatgo_db';
 $username = 'root';
-$password = '';
+$password = 'Kunitsu1108*';
 
 try {
     $pdo = new PDO(

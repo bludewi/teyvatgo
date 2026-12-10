@@ -42,8 +42,8 @@
           </div>
         </details>
         <a href="about.php" aria-current="page">ABOUT US</a>
-        <a href="bookings.php">MY BOOKINGS</a>
-        <a href="#contact" class="btn-contact">CONTACT</a>
+        <a href="#contact">CONTACT</a>
+        <a href="#" class="btn-login">LOGIN / REGISTER</a>
       </nav>
     </header>
   </div>
