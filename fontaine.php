@@ -1,3 +1,4 @@
+<?php require_once 'includes/auth.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,7 +43,7 @@
         </details>
         <a href="about.php">ABOUT US</a>
         <a href="about.php#contact">CONTACT</a>
-        <a href="#" class="btn-login">LOGIN / REGISTER</a>
+        <?php require 'includes/customer-nav-links.php'; ?>
       </nav>
     </header>
   </div>
@@ -469,7 +470,9 @@
   </footer>
 
   <!-- Booking Modal (#book) -->
-  <div id="booking-modal" class="modal-overlay" aria-hidden="true" hidden>
+  <div id="booking-modal" class="modal-overlay" aria-hidden="true" hidden
+       data-authenticated="<?= customer_is_authenticated() ? 'true' : 'false' ?>"
+       data-login-url="login.php?return_to=<?= rawurlencode(safe_return_to(basename($_SERVER['SCRIPT_NAME']) . '#book')) ?>">
     <div class="booking-modal-card" role="dialog" aria-modal="true" aria-labelledby="booking-modal-heading">
       <div class="booking-modal-left">
         <div class="booking-modal-image">
@@ -486,6 +489,7 @@
         <h2 id="booking-modal-heading" class="booking-modal-title">FONT-05 / FONTAINE</h2>
 
         <form id="booking-form" action="book.php" method="POST" novalidate>
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
           <input type="hidden" name="package_code" value="FONT-05">
           <input type="hidden" id="base-price" value="20000">
 

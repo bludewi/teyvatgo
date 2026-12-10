@@ -1,3 +1,4 @@
+<?php require_once 'includes/auth.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,40 +13,7 @@
 
 <body>
 
-  <div class="header-wrapper">
-    <header class="navbar">
-      <a href="mondstadt.php" class="logo">
-        <svg class="brand-icon" viewBox="0 0 44 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="forward-icon" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#83aae8" />
-              <stop offset="100%" stop-color="#0d3b73" />
-            </linearGradient>
-          </defs>
-          <path d="M2 4.5C2 2.6 4.1 1.5 5.7 2.5L22.5 13C24 13.9 24 16.1 22.5 17L5.7 27.5C4.1 28.5 2 27.4 2 25.5V4.5Z" fill="url(#forward-icon)" />
-          <path d="M18 4.5C18 2.6 20.1 1.5 21.7 2.5L38.5 13C40 13.9 40 16.1 38.5 17L21.7 27.5C20.1 28.5 18 27.4 18 25.5V4.5Z" fill="url(#forward-icon)" />
-        </svg>
-        <span class="brand-text">teyvat<span class="brand-highlight">go</span></span>
-      </a>
-      <nav class="nav-links">
-        <details class="destination-menu">
-          <summary>DESTINATIONS</summary>
-          <div class="destination-dropdown">
-            <a href="mondstadt.php">MONDSTADT</a>
-            <a href="liyue.php">LIYUE</a>
-            <a href="inazuma.php">INAZUMA</a>
-            <a href="sumeru.php">SUMERU</a>
-            <a href="fontaine.php">FONTAINE</a>
-            <a href="natlan.php">NATLAN</a>
-            <a href="snezhnaya.php">SNEZHNAYA</a>
-          </div>
-        </details>
-        <a href="about.php">ABOUT US</a>
-        <a href="about.php#contact">CONTACT</a>
-        <a href="#" class="btn-login">LOGIN / REGISTER</a>
-      </nav>
-    </header>
-  </div>
+  <div class="header-wrapper"><?php require 'includes/navbar.php'; ?></div>
 
   <main>
     <section class="hero-destination">
@@ -512,7 +480,9 @@
   </footer>
 
 <!-- Booking Modal (#book) -->
-  <div id="booking-modal" class="modal-overlay" aria-hidden="true" hidden>
+  <div id="booking-modal" class="modal-overlay" aria-hidden="true" hidden
+       data-authenticated="<?= customer_is_authenticated() ? 'true' : 'false' ?>"
+       data-login-url="login.php?return_to=<?= rawurlencode(safe_return_to(basename($_SERVER['SCRIPT_NAME']) . '#book')) ?>">
     <div class="booking-modal-card" role="dialog" aria-modal="true" aria-labelledby="booking-modal-heading">
       <!-- Left Column: Destination Photo & Package Info -->
       <div class="booking-modal-left">
@@ -531,6 +501,7 @@
         <h2 id="booking-modal-heading" class="booking-modal-title">MOND-01 / MONDSTADT</h2>
 
         <form id="booking-form" action="book.php" method="POST" novalidate>
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
           <input type="hidden" name="package_code" value="MOND-01">
           <input type="hidden" id="base-price" value="12500">
 

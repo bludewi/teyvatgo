@@ -1,3 +1,4 @@
+<?php require_once 'includes/auth.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -42,7 +43,7 @@
         </details>
         <a href="about.php">ABOUT US</a>
         <a href="about.php#contact">CONTACT</a>
-        <a href="#" class="btn-login">LOGIN / REGISTER</a>
+        <?php require 'includes/customer-nav-links.php'; ?>
       </nav>
     </header>
   </div>

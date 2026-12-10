@@ -18,7 +18,7 @@ CREATE TABLE users (
   full_name VARCHAR(100) NOT NULL,
   email VARCHAR(100) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  role ENUM('Director', 'Staff') NOT NULL DEFAULT 'Staff',
+  role ENUM('Director', 'Staff', 'Customer') NOT NULL DEFAULT 'Staff',
   assigned_nation VARCHAR(50) NOT NULL DEFAULT 'All Nations',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -36,6 +36,7 @@ CREATE TABLE packages (
 -- Stores customer tour reservations linked to packages and overseeing staff
 CREATE TABLE bookings (
   booking_id INT AUTO_INCREMENT PRIMARY KEY,
+  customer_id INT DEFAULT NULL,
   package_code VARCHAR(20) NOT NULL,
   first_name VARCHAR(100) NOT NULL,
   last_name VARCHAR(100) NOT NULL,
@@ -46,6 +47,11 @@ CREATE TABLE bookings (
   total_price DECIMAL(10, 2) NOT NULL,
   managed_by INT DEFAULT 1,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_bookings_customer_id (customer_id),
+  CONSTRAINT fk_bookings_customer
+    FOREIGN KEY (customer_id) REFERENCES users(user_id)
+    ON UPDATE CASCADE
+    ON DELETE SET NULL,
   CONSTRAINT fk_bookings_package
     FOREIGN KEY (package_code) REFERENCES packages(package_code)
     ON UPDATE CASCADE

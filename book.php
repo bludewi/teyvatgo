@@ -1,5 +1,6 @@
 <?php
 require_once 'db.php';
+require_once 'includes/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: mondstadt.php');
@@ -7,6 +8,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $package_code = trim($_POST['package_code'] ?? '');
+require_customer(booking_return_to($package_code));
+
+if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+    $_SESSION['flash'] = ['type' => 'error', 'text' => 'Your session expired. Please try the booking again.'];
+    header('Location: ' . booking_return_to($package_code));
+    exit;
+}
+
 $first_name   = trim($_POST['first_name'] ?? '');
 $last_name    = trim($_POST['last_name'] ?? '');
 $email        = trim($_POST['email'] ?? '');
@@ -26,7 +35,7 @@ if (
     !$agree_terms
 ) {
     $_SESSION['flash'] = ['type' => 'error', 'text' => 'Invalid booking details. Please check all required fields.'];
-    header('Location: ' . strtok($_SERVER['HTTP_REFERER'] ?? 'mondstadt.php', '#'));
+    header('Location: ' . booking_return_to($package_code));
     exit;
 }
 
@@ -37,7 +46,7 @@ $package = $pkgStmt->fetch();
 
 if (!$package) {
     $_SESSION['flash'] = ['type' => 'error', 'text' => 'Selected travel package does not exist.'];
-    header('Location: mondstadt.php');
+    header('Location: about.php#trips');
     exit;
 }
 
@@ -45,11 +54,12 @@ $total_price = $package['base_price'] * $travelers;
 
 // Insert booking using a prepared statement
 $stmt = $pdo->prepare("
-    INSERT INTO bookings (package_code, first_name, last_name, email, phone, travel_date, travelers, total_price)
-    VALUES (:package_code, :first_name, :last_name, :email, :phone, :travel_date, :travelers, :total_price)
+    INSERT INTO bookings (customer_id, package_code, first_name, last_name, email, phone, travel_date, travelers, total_price)
+    VALUES (:customer_id, :package_code, :first_name, :last_name, :email, :phone, :travel_date, :travelers, :total_price)
 ");
 
 $stmt->execute([
+    ':customer_id' => (int)$_SESSION['user_id'],
     ':package_code' => $package_code,
     ':first_name'   => $first_name,
     ':last_name'    => $last_name,
@@ -60,9 +70,7 @@ $stmt->execute([
     ':total_price'  => $total_price
 ]);
 
-// Track the new booking ID in $_SESSION so the user can view/edit/cancel it in bookings.php
 $newBookingId = (int)$pdo->lastInsertId();
-$_SESSION['my_bookings'][] = $newBookingId;
 
 $_SESSION['flash'] = [
     'type' => 'success',

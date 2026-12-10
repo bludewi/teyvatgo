@@ -1,15 +1,16 @@
 <?php
 require_once 'db.php';
+require_once 'includes/auth.php';
+require_customer('bookings.php');
+$customerId = (int)$_SESSION['user_id'];
 
-// Handle self-submitting POST actions (Update & Delete)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action     = $_POST['action'] ?? '';
     $booking_id = (int)($_POST['booking_id'] ?? 0);
 
-    // Ensure the booking belongs to the current user's session
-    $allowedIds = $_SESSION['my_bookings'] ?? [];
-
-    if ($booking_id > 0 && in_array($booking_id, $allowedIds, true)) {
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        $_SESSION['flash'] = ['type' => 'error', 'text' => 'Your session expired. Please try again.'];
+    } elseif ($booking_id > 0) {
         if ($action === 'update') {
             $new_date      = $_POST['travel_date'] ?? '';
             $new_travelers = (int)($_POST['travelers'] ?? 1);
@@ -20,9 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     SELECT p.base_price
                     FROM bookings b
                     JOIN packages p ON b.package_code = p.package_code
-                    WHERE b.booking_id = :id
+                    WHERE b.booking_id = :id AND b.customer_id = :customer_id
                 ");
-                $rateStmt->execute([':id' => $booking_id]);
+                $rateStmt->execute([':id' => $booking_id, ':customer_id' => $customerId]);
                 $pkg = $rateStmt->fetch();
 
                 if ($pkg) {
@@ -31,50 +32,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $updateStmt = $pdo->prepare("
                         UPDATE bookings
                         SET travel_date = :travel_date, travelers = :travelers, total_price = :total_price
-                        WHERE booking_id = :id
+                        WHERE booking_id = :id AND customer_id = :customer_id
                     ");
                     $updateStmt->execute([
                         ':travel_date' => $new_date,
                         ':travelers'   => $new_travelers,
                         ':total_price' => $new_total,
-                        ':id'          => $booking_id
+                        ':id'          => $booking_id,
+                        ':customer_id' => $customerId
                     ]);
 
                     $_SESSION['flash'] = ['type' => 'success', 'text' => "Reservation #{$booking_id} updated successfully."];
+                } else {
+                    $_SESSION['flash'] = ['type' => 'error', 'text' => 'That booking could not be found.'];
                 }
             } else {
                 $_SESSION['flash'] = ['type' => 'error', 'text' => 'Choose today or a future date and 1–20 travelers.'];
             }
         } elseif ($action === 'delete') {
-            $deleteStmt = $pdo->prepare("DELETE FROM bookings WHERE booking_id = :id");
-            $deleteStmt->execute([':id' => $booking_id]);
-
-            // Remove deleted ID from $_SESSION
-            $_SESSION['my_bookings'] = array_values(array_diff($allowedIds, [$booking_id]));
-            $_SESSION['flash'] = ['type' => 'success', 'text' => "Reservation #{$booking_id} has been cancelled."];
+            $deleteStmt = $pdo->prepare("DELETE FROM bookings WHERE booking_id = :id AND customer_id = :customer_id");
+            $deleteStmt->execute([':id' => $booking_id, ':customer_id' => $customerId]);
+            $_SESSION['flash'] = $deleteStmt->rowCount() > 0
+                ? ['type' => 'success', 'text' => "Reservation #{$booking_id} has been cancelled."]
+                : ['type' => 'error', 'text' => 'That booking could not be found.'];
+        } else {
+            $_SESSION['flash'] = ['type' => 'error', 'text' => 'Invalid booking action.'];
         }
+    } else {
+        $_SESSION['flash'] = ['type' => 'error', 'text' => 'Invalid booking request.'];
     }
 
     header('Location: bookings.php');
     exit;
 }
 
-// Fetch all active bookings stored in $_SESSION['my_bookings']
-$reservations = [];
-$sessionIds = $_SESSION['my_bookings'] ?? [];
-
-if (!empty($sessionIds)) {
-    $placeholders = implode(',', array_fill(0, count($sessionIds), '?'));
-    $fetchStmt = $pdo->prepare("
-        SELECT b.*, p.nation_name, p.duration, p.base_price
-        FROM bookings b
-        JOIN packages p ON b.package_code = p.package_code
-        WHERE b.booking_id IN ($placeholders)
-        ORDER BY b.created_at DESC
-    ");
-    $fetchStmt->execute($sessionIds);
-    $reservations = $fetchStmt->fetchAll();
-}
+$fetchStmt = $pdo->prepare("
+    SELECT b.*, p.nation_name, p.duration, p.base_price
+    FROM bookings b
+    JOIN packages p ON b.package_code = p.package_code
+    WHERE b.customer_id = :customer_id
+    ORDER BY b.created_at DESC
+");
+$fetchStmt->execute([':customer_id' => $customerId]);
+$reservations = $fetchStmt->fetchAll();
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
@@ -122,7 +122,7 @@ unset($_SESSION['flash']);
         </details>
         <a href="about.php">ABOUT US</a>
         <a href="about.php#contact">CONTACT</a>
-        <a href="#" class="btn-login">LOGIN / REGISTER</a>
+        <?php require 'includes/customer-nav-links.php'; ?>
       </nav>
     </header>
   </div>
@@ -143,7 +143,7 @@ unset($_SESSION['flash']);
             </svg>
             <h2 id="reservation-success-heading">RESERVATION CONFIRMED!</h2>
           </div>
-          <p id="reservation-success-message">Thank you for booking with TeyvatGo. We sent you an email with your trip details to your email address.</p>
+          <p id="reservation-success-message">Your booking is saved in My Bookings, where you can review or update it.</p>
           <div class="reservation-success-actions">
             <button type="button" class="reservation-success-close">Close</button>
           </div>
@@ -158,7 +158,7 @@ unset($_SESSION['flash']);
     <?php endif; ?>
 
     <?php if (empty($reservations)): ?>
-      <p style="margin-bottom: 1.5rem;">You have no active reservations in this session yet.</p>
+      <p style="margin-bottom: 1.5rem;">You have no bookings yet.</p>
       <a href="about.php#trips" class="btn-book" style="display: inline-block;">EXPLORE PACKAGES</a>
     <?php else: ?>
       <!-- Dynamic PHP Loop outputting sanitized database rows -->
@@ -177,6 +177,7 @@ unset($_SESSION['flash']);
           <form action="bookings.php" method="POST" style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 0.85rem;">
             <input type="hidden" name="action" value="update">
             <input type="hidden" name="booking_id" value="<?= (int)$row['booking_id'] ?>">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
             <div>
               <label style="display: block; font-weight: 700; font-size: 0.85rem;">Travel Date</label>
@@ -199,6 +200,7 @@ unset($_SESSION['flash']);
           <form action="bookings.php" method="POST">
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="booking_id" value="<?= (int)$row['booking_id'] ?>">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
             <button type="submit" style="background: #b42318; color: #fff; border: none; border-radius: 9999px; padding: 0.6rem 1.4rem; font-weight: 700; cursor: pointer;">
               Cancel Reservation
             </button>

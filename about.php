@@ -43,7 +43,7 @@
         </details>
         <a href="about.php" aria-current="page">ABOUT US</a>
         <a href="#contact">CONTACT</a>
-        <a href="#" class="btn-login">LOGIN / REGISTER</a>
+        <?php require 'includes/customer-nav-links.php'; ?>
       </nav>
     </header>
   </div>

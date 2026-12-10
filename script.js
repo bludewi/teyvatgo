@@ -381,6 +381,8 @@ if (bookingModal) {
   const openBookBtns = document.querySelectorAll('.btn-book');
   const cancelModalBtn = document.getElementById('cancel-booking-modal');
   const bookingForm = document.getElementById('booking-form');
+  const isCustomerAuthenticated = bookingModal.dataset.authenticated === 'true';
+  const loginUrl = bookingModal.dataset.loginUrl;
 
   const bookFirstNameInput = document.getElementById('book-first-name');
   const bookLastNameInput = document.getElementById('book-last-name');
@@ -451,6 +453,10 @@ if (bookingModal) {
     document.documentElement.classList.add('modal-open');
     document.body.classList.add('modal-open');
     bookFirstNameInput.focus();
+  }
+
+  function redirectToLogin() {
+    window.location.assign(loginUrl);
   }
 
   // Function 26: Close the booking modal and restore background page scrolling
@@ -546,7 +552,15 @@ if (bookingModal) {
 
   // Function 31: Attach click listener to every Book Now button on the page
   openBookBtns.forEach(function bindBookButton(btn) {
-    btn.addEventListener('click', openBookingModal);
+    btn.addEventListener('click', function handleBookButtonClick(event) {
+      if (!isCustomerAuthenticated) {
+        event.preventDefault();
+        redirectToLogin();
+        return;
+      }
+
+      openBookingModal(event);
+    });
   });
 
   cancelModalBtn.addEventListener('click', closeBookingModal);
@@ -559,6 +573,10 @@ if (bookingModal) {
 
   // Automatically open modal if redirected from about.php via mondstadt.php#book
   if (window.location.hash === '#book') {
-    openBookingModal();
+    if (isCustomerAuthenticated) {
+      openBookingModal();
+    } else {
+      redirectToLogin();
+    }
   }
 }
