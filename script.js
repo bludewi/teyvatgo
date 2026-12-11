@@ -201,7 +201,7 @@ if (tripCard) {
     const isFull = trip.sampleAvailableSeats === 0;
     element.textContent = isFull
       ? 'Fully booked'
-      : `${trip.sampleAvailableSeats} of 20 seats available`;
+      : `${trip.sampleAvailableSeats} of 20 slots available`;
     element.classList.toggle('trip-availability-full', isFull);
   }
 
@@ -592,7 +592,7 @@ if (bookingModal) {
     availability.setAttribute('role', 'status');
     availability.textContent = sampleSeatCount === 0
       ? 'Fully booked'
-      : `${sampleSeatCount} seats left`;
+      : `${sampleSeatCount} slots left`;
     availability.classList.toggle('booking-slot-availability-full', sampleSeatCount === 0);
 
     bookingSummary.insertBefore(headingRow, destinationName);
