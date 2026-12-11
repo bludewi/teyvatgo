@@ -1254,6 +1254,35 @@ main {
   box-shadow: 0 10px 26px rgba(5, 50, 100, 0.12);
 }
 
+.trip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.5rem;
+}
+
+.trip-grid[hidden] {
+  display: none;
+}
+
+.trip-carousel[hidden],
+.trip-dots[hidden] {
+  display: none;
+}
+
+.trip-grid .trip-card {
+  max-width: none;
+  grid-template-columns: 1fr;
+}
+
+.trip-grid .trip-media {
+  min-height: 12rem;
+  aspect-ratio: 16 / 9;
+}
+
+.trip-grid .trip-info {
+  padding: 1.5rem;
+}
+
 .trip-media {
   width: 100%;
   height: 100%;

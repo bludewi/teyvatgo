@@ -132,6 +132,9 @@ if (tripCard) {
   const tripStops = document.getElementById('trip-stops');
   const tripViewBtn = document.getElementById('trip-view-btn');
   const tripBookBtn = document.getElementById('trip-book-btn');
+  const tripCarousel = document.querySelector('.trip-carousel');
+  const tripGrid = document.getElementById('trip-grid');
+  const tripDotsContainer = document.getElementById('trip-dots');
   const prevBtn = document.getElementById('prev-trip');
   const nextBtn = document.getElementById('next-trip');
   const dots = document.querySelectorAll('.trip-dot');
@@ -155,6 +158,77 @@ if (tripCard) {
     dots.forEach(function updateDotState(dot, i) {
       dot.classList.toggle('active', i === currentIndex);
     });
+  }
+
+  function createTripCard(trip) {
+    const card = document.createElement('article');
+    card.className = 'trip-card';
+
+    const media = document.createElement('div');
+    media.className = 'trip-media';
+
+    const image = document.createElement('img');
+    image.src = trip.image;
+    image.alt = trip.alt;
+    image.loading = 'lazy';
+    media.appendChild(image);
+
+    const info = document.createElement('div');
+    info.className = 'trip-info';
+
+    const heading = document.createElement('h3');
+    heading.textContent = trip.heading;
+    info.appendChild(heading);
+
+    const specs = document.createElement('div');
+    specs.className = 'trip-specs';
+    [
+      ['Base price:', trip.price],
+      ['Duration:', trip.duration],
+      ['Stops:', trip.stops]
+    ].forEach(function appendTripSpec(spec) {
+      const paragraph = document.createElement('p');
+      const label = document.createElement('strong');
+      label.textContent = `${spec[0]} `;
+      const value = document.createElement('span');
+      value.textContent = spec[1];
+      paragraph.append(label, value);
+      specs.appendChild(paragraph);
+    });
+    info.appendChild(specs);
+
+    const actions = document.createElement('div');
+    actions.className = 'trip-actions';
+    const viewLink = document.createElement('a');
+    viewLink.className = 'btn-trip-view';
+    viewLink.href = trip.link;
+    viewLink.textContent = 'View More';
+    const bookLink = document.createElement('a');
+    bookLink.className = 'btn-trip-book';
+    bookLink.href = `${trip.link}#book`;
+    bookLink.textContent = 'Book Now';
+    actions.append(viewLink, bookLink);
+    info.appendChild(actions);
+
+    card.append(media, info);
+    return card;
+  }
+
+  function showAllTrips() {
+    tripGrid.replaceChildren();
+    trips.forEach(function appendTrip(trip) {
+      tripGrid.appendChild(createTripCard(trip));
+    });
+    tripCarousel.hidden = true;
+    tripDotsContainer.hidden = true;
+    tripGrid.hidden = false;
+  }
+
+  function showTrip(index) {
+    tripGrid.hidden = true;
+    tripCarousel.hidden = false;
+    tripDotsContainer.hidden = false;
+    renderTrip(index);
   }
 
   // Function 8: Move to the previous package in the carousel
@@ -185,7 +259,7 @@ if (tripCard) {
 
     const nation = clickedPill.dataset.filter;
     if (nation === 'all') {
-      renderTrip(0);
+      showAllTrips();
       return;
     }
 
@@ -195,7 +269,7 @@ if (tripCard) {
     });
 
     if (matchedIndex !== -1) {
-      renderTrip(matchedIndex);
+      showTrip(matchedIndex);
     }
   }
 
@@ -211,6 +285,8 @@ if (tripCard) {
   filterPills.forEach(function bindPillListener(pill) {
     pill.addEventListener('click', filterTripsByNation);
   });
+
+  showAllTrips();
 }
 
 /* ===========================

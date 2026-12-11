@@ -170,6 +170,8 @@
           <button type="button" class="trip-dot" data-index="5" aria-label="Slide 6: Natlan"></button>
           <button type="button" class="trip-dot" data-index="6" aria-label="Slide 7: Snezhnaya"></button>
         </div>
+
+        <div class="trip-grid" id="trip-grid" hidden></div>
       </div>
     </section>
 
