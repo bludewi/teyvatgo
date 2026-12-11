@@ -75,6 +75,14 @@ $fetchStmt = $pdo->prepare("
 ");
 $fetchStmt->execute([':customer_id' => $customerId]);
 $reservations = $fetchStmt->fetchAll();
+$today = date('Y-m-d');
+$bookingCounts = ['upcoming' => 0, 'past' => 0, 'cancelled' => 0];
+
+foreach ($reservations as &$reservation) {
+    $reservation['booking_status'] = $reservation['travel_date'] >= $today ? 'upcoming' : 'past';
+    $bookingCounts[$reservation['booking_status']]++;
+}
+unset($reservation);
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
@@ -84,7 +92,7 @@ unset($_SESSION['flash']);
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Reservations | Teyvat Go</title>
+  <title>My Bookings | Teyvat Go</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Inter:wght@500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
@@ -127,10 +135,14 @@ unset($_SESSION['flash']);
     </header>
   </div>
 
-  <main style="max-width: 64rem; min-height: 55vh; margin: 3.5rem auto; padding: 0 1.5rem;">
-    <h1 id="my-reservations" style="font-family: 'Fredoka', sans-serif; color: var(--color-primary); margin-bottom: 1.25rem;">
-      MY RESERVATIONS
-    </h1>
+  <main class="bookings-page">
+    <div class="bookings-content">
+      <h1 class="bookings-title">My Bookings</h1>
+      <div class="booking-status-filters" role="group" aria-label="Filter bookings by status">
+        <button type="button" class="booking-status-filter active" aria-pressed="true" data-booking-filter="upcoming">Upcoming</button>
+        <button type="button" class="booking-status-filter" aria-pressed="false" data-booking-filter="past">Past</button>
+        <button type="button" class="booking-status-filter" aria-pressed="false" data-booking-filter="cancelled">Cancelled</button>
+      </div>
 
     <!-- Session Flash Notification Banner (XSS-Sanitized) -->
     <?php if ($flash && !empty($flash['reservation_created'])): ?>
@@ -157,13 +169,18 @@ unset($_SESSION['flash']);
       </div>
     <?php endif; ?>
 
-    <?php if (empty($reservations)): ?>
-      <p style="margin-bottom: 1.5rem;">You have no bookings yet.</p>
-      <a href="about.php#trips" class="btn-book" style="display: inline-block;">EXPLORE PACKAGES</a>
-    <?php else: ?>
-      <!-- Dynamic PHP Loop outputting sanitized database rows -->
-      <?php foreach ($reservations as $row): ?>
-        <article style="background: #f2f4f8; border-radius: 0.75rem; padding: 1.75rem; margin-bottom: 1.5rem; box-shadow: 0 6px 18px rgba(0,0,0,0.08);">
+      <div class="booking-results">
+        <section class="booking-empty-state" data-booking-empty
+          <?= $bookingCounts['upcoming'] > 0 ? 'hidden' : '' ?>>
+          <img src="images/traveler.webp" alt="Traveler standing with luggage and a signpost">
+          <p data-booking-empty-message>No trips booked yet. Once you make a booking, your upcoming adventures will appear here.</p>
+          <a href="about.php#trips">Explore Packages</a>
+        </section>
+
+        <?php foreach ($reservations as $row): ?>
+        <article data-booking-status="<?= htmlspecialchars($row['booking_status'], ENT_QUOTES, 'UTF-8') ?>"
+          <?= $row['booking_status'] !== 'upcoming' ? 'hidden' : '' ?>
+          style="background: #f2f4f8; border-radius: 0.75rem; padding: 1.75rem; margin-bottom: 1.5rem; box-shadow: 0 6px 18px rgba(0,0,0,0.08);">
           <h2 style="font-family: 'Fredoka', sans-serif; color: var(--color-primary); margin-bottom: 0.5rem;">
             <?= htmlspecialchars($row['package_code'] . ' — ' . $row['nation_name'], ENT_QUOTES, 'UTF-8') ?>
           </h2>
@@ -206,8 +223,9 @@ unset($_SESSION['flash']);
             </button>
           </form>
         </article>
-      <?php endforeach; ?>
-    <?php endif; ?>
+        <?php endforeach; ?>
+      </div>
+    </div>
   </main>
 
   <footer class="site-footer">

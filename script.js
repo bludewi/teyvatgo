@@ -580,3 +580,42 @@ if (bookingModal) {
     }
   }
 }
+
+const bookingStatusFilters = document.querySelectorAll('[data-booking-filter]');
+
+if (bookingStatusFilters.length > 0) {
+  const bookingCards = document.querySelectorAll('[data-booking-status]');
+  const emptyState = document.querySelector('[data-booking-empty]');
+  const emptyMessage = emptyState.querySelector('[data-booking-empty-message]');
+  const emptyMessages = {
+    upcoming: 'No trips booked yet. Once you make a booking, your upcoming adventures will appear here.',
+    past: 'You do not have any past trips yet.',
+    cancelled: 'You do not have any cancelled trips.'
+  };
+
+  function showBookingStatus(status) {
+    let hasBookings = false;
+
+    bookingCards.forEach(function filterBookingCard(card) {
+      const isVisible = card.dataset.bookingStatus === status;
+      card.hidden = !isVisible;
+      hasBookings = hasBookings || isVisible;
+    });
+
+    emptyState.hidden = hasBookings;
+    emptyMessage.textContent = emptyMessages[status];
+    bookingStatusFilters.forEach(function setActiveFilter(filter) {
+      const isActive = filter.dataset.bookingFilter === status;
+      filter.classList.toggle('active', isActive);
+      filter.setAttribute('aria-pressed', String(isActive));
+    });
+  }
+
+  bookingStatusFilters.forEach(function bindBookingStatusFilter(filter) {
+    filter.addEventListener('click', function handleBookingStatusFilter() {
+      showBookingStatus(filter.dataset.bookingFilter);
+    });
+  });
+
+  showBookingStatus('upcoming');
+}
