@@ -133,6 +133,8 @@ if (tripCard) {
   let currentIndex = 0;
 
   const tripImg = document.getElementById('trip-img');
+  const tripSection = document.getElementById('trips');
+  const showSeatAvailability = tripSection.dataset.customer === 'true';
   const tripHeading = document.getElementById('trip-heading');
   const tripPrice = document.getElementById('trip-price');
   const tripDuration = document.getElementById('trip-duration');
@@ -159,9 +161,11 @@ if (tripCard) {
     tripPrice.textContent = trip.price;
     tripDuration.textContent = trip.duration;
     tripStops.textContent = trip.stops;
-    updateTripAvailability(tripAvailability, trip);
+    if (showSeatAvailability) {
+      updateTripAvailability(tripAvailability, trip);
+    }
     tripViewBtn.href = trip.link;
-    tripBookBtn.href = `${trip.link}#book`;
+    updateTripBookLink(tripBookBtn, trip);
 
     // Function 7: Highlight the pagination dot matching the active trip index
     dots.forEach(function updateDotState(dot, i) {
@@ -175,6 +179,25 @@ if (tripCard) {
       ? 'Fully booked'
       : `${trip.sampleAvailableSeats} of 20 seats available`;
     element.classList.toggle('trip-availability-full', isFull);
+  }
+
+  function updateTripBookLink(element, trip) {
+    const isFull = trip.sampleAvailableSeats === 0;
+    element.href = `${trip.link}#book`;
+    element.classList.toggle('trip-book-unavailable', isFull);
+    element.setAttribute('aria-disabled', String(isFull));
+
+    if (isFull) {
+      element.tabIndex = -1;
+    } else {
+      element.removeAttribute('tabindex');
+    }
+  }
+
+  function preventUnavailableBooking(event) {
+    if (event.currentTarget.getAttribute('aria-disabled') === 'true') {
+      event.preventDefault();
+    }
   }
 
   function createTripCard(trip) {
@@ -214,10 +237,12 @@ if (tripCard) {
     });
     info.appendChild(specs);
 
-    const availability = document.createElement('p');
-    availability.className = 'trip-availability';
-    updateTripAvailability(availability, trip);
-    info.appendChild(availability);
+    if (showSeatAvailability) {
+      const availability = document.createElement('p');
+      availability.className = 'trip-availability';
+      updateTripAvailability(availability, trip);
+      info.appendChild(availability);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'trip-actions';
@@ -227,8 +252,9 @@ if (tripCard) {
     viewLink.textContent = 'View More';
     const bookLink = document.createElement('a');
     bookLink.className = 'btn-trip-book';
-    bookLink.href = `${trip.link}#book`;
+    updateTripBookLink(bookLink, trip);
     bookLink.textContent = 'Book Now';
+    bookLink.addEventListener('click', preventUnavailableBooking);
     actions.append(viewLink, bookLink);
     info.appendChild(actions);
 
@@ -297,6 +323,7 @@ if (tripCard) {
 
   prevBtn.addEventListener('click', showPrevTrip);
   nextBtn.addEventListener('click', showNextTrip);
+  tripBookBtn.addEventListener('click', preventUnavailableBooking);
 
   // Function 14: Attach click listener to each pagination dot
   dots.forEach(function bindDotListener(dot) {

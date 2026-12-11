@@ -1196,14 +1196,6 @@ main {
   margin-bottom: 2.75rem;
 }
 
-.trip-availability-note {
-  margin: -1.5rem 0 1.5rem;
-  color: #555;
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 0.8rem;
-  text-align: center;
-}
-
 .filter-pill {
   background-color: var(--color-accent-mint);
   color: var(--color-primary);
@@ -1390,6 +1382,12 @@ main {
 .btn-trip-book:hover {
   background-color: var(--color-primary-hover);
   transform: translateY(-2px);
+}
+
+.btn-trip-book.trip-book-unavailable {
+  background-color: #9ca3af;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 /* Reservation Booking Modal */

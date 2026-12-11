@@ -116,7 +116,8 @@
     </section>
 
     <!-- Which Trip Calls You? Section -->
-    <section id="trips" class="trips-section">
+    <section id="trips" class="trips-section"
+      data-customer="<?= customer_is_authenticated() ? 'true' : 'false' ?>">
       <div class="trips-container">
         <h2 class="trips-title">Which Trip Calls You?</h2>
 
@@ -131,8 +132,6 @@
           <button type="button" class="filter-pill" data-filter="natlan">Natlan</button>
           <button type="button" class="filter-pill" data-filter="snezhnaya">Snezhnaya</button>
         </div>
-
-        <p class="trip-availability-note">Availability figures are sample preview data and are not live seat counts.</p>
 
         <!-- Package Carousel -->
         <div class="trip-carousel">
@@ -152,7 +151,9 @@
                 <p>Stops: <span id="trip-stops">Cider Lake, Windrise, Cathedral</span></p>
               </div>
 
-              <p class="trip-availability" id="trip-availability" aria-live="polite"></p>
+              <?php if (customer_is_authenticated()): ?>
+                <p class="trip-availability" id="trip-availability" aria-live="polite"></p>
+              <?php endif; ?>
 
               <div class="trip-actions">
                 <a href="mondstadt.php" id="trip-view-btn" class="btn-trip-view">View More</a>
