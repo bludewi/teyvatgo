@@ -1,7 +1,8 @@
 USE teyvatgo_db;
 
-ALTER TABLE users
-  MODIFY role ENUM('Director', 'Staff', 'Customer') NOT NULL DEFAULT 'Staff';
+ALTER TABLE users MODIFY role VARCHAR(20) NOT NULL DEFAULT 'Staff';
+UPDATE users SET role = 'customer' WHERE LOWER(role) = 'customer';
+ALTER TABLE users MODIFY role ENUM('Director', 'Staff', 'customer') NOT NULL DEFAULT 'Staff';
 
 ALTER TABLE bookings
   ADD COLUMN customer_id INT NULL AFTER booking_id,

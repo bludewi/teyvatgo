@@ -192,6 +192,81 @@ main {
   opacity: 1;
 }
 
+.customer-profile-menu {
+  position: relative;
+}
+
+.customer-profile-menu > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.customer-profile-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.customer-profile-trigger {
+  color: var(--color-white);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.customer-profile-icon {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: 0 0 1.5rem;
+  background-color: var(--color-accent-mint);
+  -webkit-mask: url("images/f7--person-crop-circle.svg") center / contain no-repeat;
+  mask: url("images/f7--person-crop-circle.svg") center / contain no-repeat;
+}
+
+.customer-profile-dropdown {
+  position: absolute;
+  top: calc(100% + 0.55rem);
+  right: 0;
+  z-index: 101;
+  min-width: 10rem;
+  padding: 0.55rem;
+  border-radius: 0.45rem;
+  background-color: var(--color-header-bg);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+.customer-profile-dropdown a,
+.customer-profile-dropdown button {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--color-white);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.customer-profile-dropdown a:hover,
+.customer-profile-dropdown button:hover {
+  background-color: var(--color-primary-hover);
+}
+
+.customer-profile-dropdown form {
+  margin: 0;
+}
+
 /* Login/Sign Up Button */
 .nav-links .btn-login {
   display: inline-flex;
@@ -210,6 +285,7 @@ main {
   background-color: var(--color-accent-mint-hover);
   transform: translateY(-1px);
 }
+
 
 /* ========================
    HERO / DESTINATION INTRO

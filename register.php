@@ -18,6 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $lastName = trim($_POST['last_name'] ?? '');
     $email = strtolower(trim($_POST['email'] ?? ''));
     $password = $_POST['password'] ?? '';
+    $confirmPassword = $_POST['confirm_password'] ?? '';
 
     if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
         $error = 'Your session expired. Please try again.';
@@ -29,31 +30,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Enter a valid email address.';
     } elseif (strlen($password) < 8 || strlen($password) > 72) {
         $error = 'Use a password between 8 and 72 characters.';
+    } elseif ($password !== $confirmPassword) {
+        $error = 'Passwords do not match.';
     } else {
         $fullName = trim($firstName . ' ' . $lastName);
-        $stmt = $pdo->prepare("
-            INSERT INTO users (full_name, email, password_hash, role)
-            VALUES (:full_name, :email, :password_hash, 'Customer')
-        ");
 
-        try {
-            $stmt->execute([
-                ':full_name' => $fullName,
-                ':email' => $email,
-                ':password_hash' => password_hash($password, PASSWORD_DEFAULT)
-            ]);
+        $emailCheck = $pdo->prepare("SELECT user_id FROM users WHERE email = :email LIMIT 1");
+        $emailCheck->execute([':email' => $email]);
+        if ($emailCheck->fetch()) {
+            $error = 'Email is already registered';
+        } else {
+            $stmt = $pdo->prepare("
+                INSERT INTO users (full_name, email, password_hash, role)
+                VALUES (:full_name, :email, :password_hash, 'customer')
+            ");
 
-            start_customer_session([
-                'user_id' => (int)$pdo->lastInsertId(),
-                'full_name' => $fullName
-            ]);
-            header('Location: ' . $returnTo);
-            exit;
-        } catch (PDOException $exception) {
-            if ((int)($exception->errorInfo[1] ?? 0) === 1062) {
-                $error = 'An account with that email already exists.';
-            } else {
-                throw $exception;
+            try {
+                $stmt->execute([
+                    ':full_name' => $fullName,
+                    ':email' => $email,
+                    ':password_hash' => password_hash($password, PASSWORD_DEFAULT)
+                ]);
+
+                start_customer_session([
+                    'user_id' => (int)$pdo->lastInsertId(),
+                    'full_name' => $fullName
+                ]);
+                $_SESSION['welcome_message'] = 'Welcome to Teyvat Go, ' . $fullName . '!';
+                header('Location: ' . $returnTo);
+                exit;
+            } catch (PDOException $exception) {
+                if ((int)($exception->errorInfo[1] ?? 0) === 1062) {
+                    $error = 'Email is already registered';
+                } else {
+                    throw $exception;
+                }
             }
         }
     }
@@ -229,6 +240,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="register-field">
         <label for="password">Password</label>
         <input id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+      </div>
+      <div class="register-field">
+        <label for="confirm-password">Confirm password</label>
+        <input id="confirm-password" name="confirm_password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
       </div>
       <button class="register-submit" type="submit">Create Account</button>
     </form>

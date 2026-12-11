@@ -13,7 +13,7 @@ if (session_status() === PHP_SESSION_NONE) {
 function customer_is_authenticated(): bool
 {
     return isset($_SESSION['user_id'], $_SESSION['role'])
-        && $_SESSION['role'] === 'Customer';
+        && $_SESSION['role'] === 'customer';
 }
 
 function safe_return_to($destination): string
@@ -88,5 +88,5 @@ function start_customer_session(array $user): void
     $_SESSION = [];
     $_SESSION['user_id'] = (int)$user['user_id'];
     $_SESSION['full_name'] = $user['full_name'];
-    $_SESSION['role'] = 'Customer';
+    $_SESSION['role'] = 'customer';
 }

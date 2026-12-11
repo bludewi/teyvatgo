@@ -18,7 +18,7 @@ CREATE TABLE users (
   full_name VARCHAR(100) NOT NULL,
   email VARCHAR(100) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  role ENUM('Director', 'Staff', 'Customer') NOT NULL DEFAULT 'Staff',
+  role ENUM('Director', 'Staff', 'customer') NOT NULL DEFAULT 'Staff',
   assigned_nation VARCHAR(50) NOT NULL DEFAULT 'All Nations',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;

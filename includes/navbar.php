@@ -38,12 +38,7 @@ if (!$brandOnly) {
     <a href="about.php#contact">CONTACT</a>
 
     <?php if (customer_is_authenticated()): ?>
-      <a href="bookings.php">MY BOOKINGS</a>
-      <span class="nav-user"><?= htmlspecialchars($_SESSION['full_name'], ENT_QUOTES, 'UTF-8') ?></span>
-      <form action="logout.php" method="POST" class="nav-logout-form">
-        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-        <button type="submit" class="btn-login">LOGOUT</button>
-      </form>
+      <?php require __DIR__ . '/profile-menu.php'; ?>
     <?php else: ?>
       <a href="login.php?return_to=<?= rawurlencode($loginReturnTo) ?>" class="btn-login">LOGIN / REGISTER</a>
     <?php endif; ?>

@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare("
                 SELECT user_id, full_name, password_hash
                 FROM users
-                WHERE email = :email AND role = 'Customer'
+                WHERE email = :email AND role = 'customer'
                 LIMIT 1
             ");
             $stmt->execute([':email' => $email]);
