@@ -132,6 +132,8 @@
           <button type="button" class="filter-pill" data-filter="snezhnaya">Snezhnaya</button>
         </div>
 
+        <p class="trip-availability-note">Availability figures are sample preview data and are not live seat counts.</p>
+
         <!-- Package Carousel -->
         <div class="trip-carousel">
           <button type="button" class="carousel-arrow" id="prev-trip" aria-label="Previous trip">&lt;</button>
@@ -149,6 +151,8 @@
                 <p>Duration: <span id="trip-duration">3 days / 2 nights</span></p>
                 <p>Stops: <span id="trip-stops">Cider Lake, Windrise, Cathedral</span></p>
               </div>
+
+              <p class="trip-availability" id="trip-availability" aria-live="polite"></p>
 
               <div class="trip-actions">
                 <a href="mondstadt.php" id="trip-view-btn" class="btn-trip-view">View More</a>

@@ -53,6 +53,7 @@ if (tripCard) {
   const trips = [
     {
       nation: 'mondstadt',
+      sampleAvailableSeats: 14,
       heading: 'Mondstadt / MOND-01',
       price: '12,500 PHP per person',
       duration: '3 days / 2 nights',
@@ -63,6 +64,7 @@ if (tripCard) {
     },
     {
       nation: 'liyue',
+      sampleAvailableSeats: 8,
       heading: 'Liyue / LIYUE-02',
       price: '15,000 PHP per person',
       duration: '4 days / 3 nights',
@@ -73,6 +75,7 @@ if (tripCard) {
     },
     {
       nation: 'inazuma',
+      sampleAvailableSeats: 6,
       heading: 'Inazuma / INAZ-03',
       price: '18,000 PHP per person',
       duration: '4 days / 3 nights',
@@ -83,6 +86,7 @@ if (tripCard) {
     },
     {
       nation: 'sumeru',
+      sampleAvailableSeats: 11,
       heading: 'Sumeru / SUME-04',
       price: '14,000 PHP per person',
       duration: '3 days / 3 nights',
@@ -93,6 +97,7 @@ if (tripCard) {
     },
     {
       nation: 'fontaine',
+      sampleAvailableSeats: 4,
       heading: 'Fontaine / FONT-05',
       price: '20,000 PHP per person',
       duration: '5 days / 4 nights',
@@ -103,6 +108,7 @@ if (tripCard) {
     },
     {
       nation: 'natlan',
+      sampleAvailableSeats: 7,
       heading: 'Natlan / NATL-06',
       price: '16,500 PHP per person',
       duration: '4 days / 3 nights',
@@ -113,6 +119,7 @@ if (tripCard) {
     },
     {
       nation: 'snezhnaya',
+      sampleAvailableSeats: 0,
       heading: 'Snezhnaya / SNEZ-07',
       price: '22,000 PHP per person',
       duration: '5 days / 4 nights',
@@ -130,6 +137,7 @@ if (tripCard) {
   const tripPrice = document.getElementById('trip-price');
   const tripDuration = document.getElementById('trip-duration');
   const tripStops = document.getElementById('trip-stops');
+  const tripAvailability = document.getElementById('trip-availability');
   const tripViewBtn = document.getElementById('trip-view-btn');
   const tripBookBtn = document.getElementById('trip-book-btn');
   const tripCarousel = document.querySelector('.trip-carousel');
@@ -151,6 +159,7 @@ if (tripCard) {
     tripPrice.textContent = trip.price;
     tripDuration.textContent = trip.duration;
     tripStops.textContent = trip.stops;
+    updateTripAvailability(tripAvailability, trip);
     tripViewBtn.href = trip.link;
     tripBookBtn.href = `${trip.link}#book`;
 
@@ -158,6 +167,14 @@ if (tripCard) {
     dots.forEach(function updateDotState(dot, i) {
       dot.classList.toggle('active', i === currentIndex);
     });
+  }
+
+  function updateTripAvailability(element, trip) {
+    const isFull = trip.sampleAvailableSeats === 0;
+    element.textContent = isFull
+      ? 'Fully booked'
+      : `${trip.sampleAvailableSeats} of 20 seats available`;
+    element.classList.toggle('trip-availability-full', isFull);
   }
 
   function createTripCard(trip) {
@@ -196,6 +213,11 @@ if (tripCard) {
       specs.appendChild(paragraph);
     });
     info.appendChild(specs);
+
+    const availability = document.createElement('p');
+    availability.className = 'trip-availability';
+    updateTripAvailability(availability, trip);
+    info.appendChild(availability);
 
     const actions = document.createElement('div');
     actions.className = 'trip-actions';

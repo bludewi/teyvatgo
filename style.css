@@ -1196,6 +1196,14 @@ main {
   margin-bottom: 2.75rem;
 }
 
+.trip-availability-note {
+  margin: -1.5rem 0 1.5rem;
+  color: #555;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.8rem;
+  text-align: center;
+}
+
 .filter-pill {
   background-color: var(--color-accent-mint);
   color: var(--color-primary);
@@ -1281,6 +1289,23 @@ main {
 
 .trip-grid .trip-info {
   padding: 1.5rem;
+}
+
+.trip-availability {
+  width: fit-content;
+  margin: 0 0 1rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 9999px;
+  background-color: var(--color-accent-mint);
+  color: var(--color-primary);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.trip-availability-full {
+  background-color: #ffd4d4;
+  color: #8a1111;
 }
 
 .trip-media {
