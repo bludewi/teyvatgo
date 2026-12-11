@@ -1487,6 +1487,37 @@ main {
   text-transform: uppercase;
 }
 
+.booking-modal-summary-heading {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.booking-modal-summary-heading h3 {
+  margin-bottom: 0;
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+}
+
+.booking-slot-availability {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.65rem;
+  border-radius: 9999px;
+  background-color: var(--color-accent-mint);
+  color: var(--color-primary);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.booking-slot-availability-full {
+  background-color: #ffd4d4;
+  color: #8a1111;
+}
+
 .booking-modal-summary p {
   font-family: 'Inter', system-ui, sans-serif;
   font-size: 0.88rem;

@@ -47,13 +47,24 @@ function setFieldValidationState(inputEl, errorEl, errorMessage) {
    ABOUT US: PACKAGE CAROUSEL
    =========================== */
 
+const sampleSeatsByPackage = {
+  'MOND-01': 14,
+  'LIYUE-02': 8,
+  'INAZ-03': 6,
+  'SUME-04': 11,
+  'FONT-05': 4,
+  'NATL-06': 7,
+  'SNEZ-07': 0
+};
+
 const tripCard = document.getElementById('trip-card');
 
 if (tripCard) {
   const trips = [
     {
       nation: 'mondstadt',
-      sampleAvailableSeats: 14,
+      packageCode: 'MOND-01',
+      sampleAvailableSeats: sampleSeatsByPackage['MOND-01'],
       heading: 'Mondstadt / MOND-01',
       price: '12,500 PHP per person',
       duration: '3 days / 2 nights',
@@ -64,7 +75,8 @@ if (tripCard) {
     },
     {
       nation: 'liyue',
-      sampleAvailableSeats: 8,
+      packageCode: 'LIYUE-02',
+      sampleAvailableSeats: sampleSeatsByPackage['LIYUE-02'],
       heading: 'Liyue / LIYUE-02',
       price: '15,000 PHP per person',
       duration: '4 days / 3 nights',
@@ -75,7 +87,8 @@ if (tripCard) {
     },
     {
       nation: 'inazuma',
-      sampleAvailableSeats: 6,
+      packageCode: 'INAZ-03',
+      sampleAvailableSeats: sampleSeatsByPackage['INAZ-03'],
       heading: 'Inazuma / INAZ-03',
       price: '18,000 PHP per person',
       duration: '4 days / 3 nights',
@@ -86,7 +99,8 @@ if (tripCard) {
     },
     {
       nation: 'sumeru',
-      sampleAvailableSeats: 11,
+      packageCode: 'SUME-04',
+      sampleAvailableSeats: sampleSeatsByPackage['SUME-04'],
       heading: 'Sumeru / SUME-04',
       price: '14,000 PHP per person',
       duration: '3 days / 3 nights',
@@ -97,7 +111,8 @@ if (tripCard) {
     },
     {
       nation: 'fontaine',
-      sampleAvailableSeats: 4,
+      packageCode: 'FONT-05',
+      sampleAvailableSeats: sampleSeatsByPackage['FONT-05'],
       heading: 'Fontaine / FONT-05',
       price: '20,000 PHP per person',
       duration: '5 days / 4 nights',
@@ -108,7 +123,8 @@ if (tripCard) {
     },
     {
       nation: 'natlan',
-      sampleAvailableSeats: 7,
+      packageCode: 'NATL-06',
+      sampleAvailableSeats: sampleSeatsByPackage['NATL-06'],
       heading: 'Natlan / NATL-06',
       price: '16,500 PHP per person',
       duration: '4 days / 3 nights',
@@ -119,7 +135,8 @@ if (tripCard) {
     },
     {
       nation: 'snezhnaya',
-      sampleAvailableSeats: 0,
+      packageCode: 'SNEZ-07',
+      sampleAvailableSeats: sampleSeatsByPackage['SNEZ-07'],
       heading: 'Snezhnaya / SNEZ-07',
       price: '22,000 PHP per person',
       duration: '5 days / 4 nights',
@@ -559,6 +576,28 @@ if (bookingModal) {
   const bookingForm = document.getElementById('booking-form');
   const isCustomerAuthenticated = bookingModal.dataset.authenticated === 'true';
   const loginUrl = bookingModal.dataset.loginUrl;
+  const packageCodeInput = bookingForm.querySelector('input[name="package_code"]');
+  const bookingSummary = bookingModal.querySelector('.booking-modal-summary');
+  const destinationName = bookingSummary && bookingSummary.querySelector('h3');
+  const sampleSeatCount = packageCodeInput
+    ? sampleSeatsByPackage[packageCodeInput.value]
+    : undefined;
+
+  if (isCustomerAuthenticated && destinationName && Number.isInteger(sampleSeatCount)) {
+    const headingRow = document.createElement('div');
+    headingRow.className = 'booking-modal-summary-heading';
+
+    const availability = document.createElement('span');
+    availability.className = 'booking-slot-availability';
+    availability.setAttribute('role', 'status');
+    availability.textContent = sampleSeatCount === 0
+      ? 'Fully booked'
+      : `${sampleSeatCount} seats left`;
+    availability.classList.toggle('booking-slot-availability-full', sampleSeatCount === 0);
+
+    bookingSummary.insertBefore(headingRow, destinationName);
+    headingRow.append(destinationName, availability);
+  }
 
   const bookFirstNameInput = document.getElementById('book-first-name');
   const bookLastNameInput = document.getElementById('book-last-name');
