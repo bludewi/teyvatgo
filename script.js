@@ -145,6 +145,8 @@ if (tripCard) {
   const tripCarousel = document.querySelector('.trip-carousel');
   const tripGrid = document.getElementById('trip-grid');
   const tripDotsContainer = document.getElementById('trip-dots');
+  const availableSlotsOnly = document.getElementById('available-slots-only');
+  const noAvailableTripsMessage = document.getElementById('trip-no-available');
   const prevBtn = document.getElementById('prev-trip');
   const nextBtn = document.getElementById('next-trip');
   const dots = document.querySelectorAll('.trip-dot');
@@ -170,7 +172,12 @@ if (tripCard) {
     // Function 7: Highlight the pagination dot matching the active trip index
     dots.forEach(function updateDotState(dot, i) {
       dot.classList.toggle('active', i === currentIndex);
+      dot.disabled = isAvailableSlotsOnlyEnabled() && trips[i].sampleAvailableSeats === 0;
     });
+  }
+
+  function isAvailableSlotsOnlyEnabled() {
+    return availableSlotsOnly !== null && availableSlotsOnly.checked;
   }
 
   function updateTripAvailability(element, trip) {
@@ -264,35 +271,88 @@ if (tripCard) {
 
   function showAllTrips() {
     tripGrid.replaceChildren();
-    trips.forEach(function appendTrip(trip) {
+    const visibleTrips = trips.filter(function filterAvailableTrips(trip) {
+      return !isAvailableSlotsOnlyEnabled() || trip.sampleAvailableSeats > 0;
+    });
+
+    visibleTrips.forEach(function appendTrip(trip) {
       tripGrid.appendChild(createTripCard(trip));
     });
     tripCarousel.hidden = true;
     tripDotsContainer.hidden = true;
-    tripGrid.hidden = false;
+    tripGrid.hidden = visibleTrips.length === 0;
+    noAvailableTripsMessage.hidden = visibleTrips.length > 0;
   }
 
   function showTrip(index) {
+    if (isAvailableSlotsOnlyEnabled() && trips[index].sampleAvailableSeats === 0) {
+      tripCarousel.hidden = true;
+      tripDotsContainer.hidden = true;
+      tripGrid.hidden = true;
+      noAvailableTripsMessage.hidden = false;
+      return;
+    }
+
+    noAvailableTripsMessage.hidden = true;
     tripGrid.hidden = true;
     tripCarousel.hidden = false;
     tripDotsContainer.hidden = false;
     renderTrip(index);
   }
 
+  function showSelectedTrips() {
+    const selectedFilter = document.querySelector('.filter-pill.active').dataset.filter;
+    if (selectedFilter === 'all') {
+      showAllTrips();
+      return;
+    }
+
+    const matchedIndex = trips.findIndex(function matchNation(trip) {
+      return trip.nation === selectedFilter;
+    });
+
+    if (matchedIndex !== -1) {
+      showTrip(matchedIndex);
+    }
+  }
+
   // Function 8: Move to the previous package in the carousel
   function showPrevTrip() {
-    renderTrip(currentIndex - 1);
+    showAdjacentTrip(-1);
   }
 
   // Function 9: Move to the next package in the carousel
   function showNextTrip() {
-    renderTrip(currentIndex + 1);
+    showAdjacentTrip(1);
+  }
+
+  function showAdjacentTrip(direction) {
+    if (!isAvailableSlotsOnlyEnabled()) {
+      showTrip(currentIndex + direction);
+      return;
+    }
+
+    const availableIndices = [];
+    trips.forEach(function collectAvailableTripIndexes(trip, index) {
+      if (trip.sampleAvailableSeats > 0) {
+        availableIndices.push(index);
+      }
+    });
+
+    if (availableIndices.length === 0) {
+      showAllTrips();
+      return;
+    }
+
+    const currentPosition = availableIndices.indexOf(currentIndex);
+    const nextPosition = (currentPosition + direction + availableIndices.length) % availableIndices.length;
+    showTrip(availableIndices[nextPosition]);
   }
 
   // Function 10: Navigate directly to the slide corresponding to a clicked pagination dot
   function handleDotClick(event) {
     const targetIndex = Number(event.currentTarget.dataset.index);
-    renderTrip(targetIndex);
+    showTrip(targetIndex);
   }
 
   // Function 11: Filter packages when a nation pill button is clicked
@@ -305,20 +365,7 @@ if (tripCard) {
     });
     clickedPill.classList.add('active');
 
-    const nation = clickedPill.dataset.filter;
-    if (nation === 'all') {
-      showAllTrips();
-      return;
-    }
-
-    // Function 13: Locate the trip object matching the selected nation filter
-    const matchedIndex = trips.findIndex(function matchNation(t) {
-      return t.nation === nation;
-    });
-
-    if (matchedIndex !== -1) {
-      showTrip(matchedIndex);
-    }
+    showSelectedTrips();
   }
 
   prevBtn.addEventListener('click', showPrevTrip);
@@ -334,6 +381,10 @@ if (tripCard) {
   filterPills.forEach(function bindPillListener(pill) {
     pill.addEventListener('click', filterTripsByNation);
   });
+
+  if (availableSlotsOnly) {
+    availableSlotsOnly.addEventListener('change', showSelectedTrips);
+  }
 
   showAllTrips();
 }

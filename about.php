@@ -133,6 +133,17 @@
           <button type="button" class="filter-pill" data-filter="snezhnaya">Snezhnaya</button>
         </div>
 
+        <?php if (customer_is_authenticated()): ?>
+          <div class="trip-availability-filter">
+            <label for="available-slots-only">
+              <input type="checkbox" id="available-slots-only">
+              <span>Available slots only</span>
+            </label>
+          </div>
+        <?php endif; ?>
+
+        <p class="trip-no-available" id="trip-no-available" hidden>No packages with available slots match this filter.</p>
+
         <!-- Package Carousel -->
         <div class="trip-carousel">
           <button type="button" class="carousel-arrow" id="prev-trip" aria-label="Previous trip">&lt;</button>
