@@ -33,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Email or password is incorrect.';
             } else {
                 start_customer_session($user);
+                $_SESSION['welcome_message'] = 'Welcome back, ' . $user['full_name'] . '!';
                 header('Location: ' . $returnTo);
                 exit;
             }

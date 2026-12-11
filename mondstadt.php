@@ -1,8 +1,4 @@
 <?php require_once 'includes/auth.php'; ?>
-<?php
-$welcomeMessage = $_SESSION['welcome_message'] ?? null;
-unset($_SESSION['welcome_message']);
-?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,14 +12,6 @@ unset($_SESSION['welcome_message']);
 </head>
 
 <body>
-
-  <?php if ($welcomeMessage): ?>
-    <script>
-      window.addEventListener('DOMContentLoaded', function () {
-        alert(<?= json_encode($welcomeMessage, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>);
-      });
-    </script>
-  <?php endif; ?>
 
   <div class="header-wrapper"><?php require 'includes/navbar.php'; ?></div>
 

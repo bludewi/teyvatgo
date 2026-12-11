@@ -11,3 +11,11 @@
     </form>
   </div>
 </details>
+<?php if (!empty($_SESSION['welcome_message'])): ?>
+    <script>
+      window.addEventListener('DOMContentLoaded', function () {
+        alert(<?= json_encode($_SESSION['welcome_message'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>);
+      });
+    </script>
+    <?php unset($_SESSION['welcome_message']); ?>
+<?php endif; ?>
