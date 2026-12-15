@@ -16,6 +16,12 @@ function customer_is_authenticated(): bool
         && $_SESSION['role'] === 'customer';
 }
 
+function director_is_authenticated(): bool
+{
+    return isset($_SESSION['user_id'], $_SESSION['role'])
+        && $_SESSION['role'] === 'Director';
+}
+
 function safe_return_to($destination): string
 {
     $allowedDestinations = [
@@ -61,7 +67,25 @@ function booking_return_to(string $packageCode): string
 function require_customer(string $returnTo = 'about.php'): void
 {
     if (!customer_is_authenticated()) {
+        if (director_is_authenticated()) {
+            http_response_code(403);
+            exit('Access denied.');
+        }
+
         header('Location: login.php?return_to=' . rawurlencode(safe_return_to($returnTo)));
+        exit;
+    }
+}
+
+function require_director(): void
+{
+    if (!director_is_authenticated()) {
+        if (customer_is_authenticated()) {
+            http_response_code(403);
+            exit('Access denied.');
+        }
+
+        header('Location: login.php?role=director');
         exit;
     }
 }
@@ -84,9 +108,18 @@ function csrf_token_is_valid($token): bool
 
 function start_customer_session(array $user): void
 {
+    start_role_session($user, 'customer');
+}
+
+function start_role_session(array $user, string $role): void
+{
+    if (!in_array($role, ['customer', 'Director'], true)) {
+        throw new InvalidArgumentException('Unsupported account role.');
+    }
+
     session_regenerate_id(true);
     $_SESSION = [];
     $_SESSION['user_id'] = (int)$user['user_id'];
     $_SESSION['full_name'] = $user['full_name'];
-    $_SESSION['role'] = 'customer';
+    $_SESSION['role'] = $role;
 }

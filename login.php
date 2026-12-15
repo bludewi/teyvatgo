@@ -2,11 +2,17 @@
 require_once 'db.php';
 require_once 'includes/auth.php';
 
+$isDirectorLogin = ($_POST['login_mode'] ?? $_GET['role'] ?? '') === 'director';
 $returnTo = safe_return_to($_POST['return_to'] ?? $_GET['return_to'] ?? 'about.php');
 $error = '';
 
 if (customer_is_authenticated()) {
     header('Location: ' . $returnTo);
+    exit;
+}
+
+if (director_is_authenticated()) {
+    header('Location: director-dashboard.php');
     exit;
 }
 
@@ -21,9 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Enter a valid email address and password.';
         } else {
             $stmt = $pdo->prepare("
-                SELECT user_id, full_name, password_hash
+                SELECT user_id, full_name, password_hash, role
                 FROM users
-                WHERE email = :email AND role = 'customer'
+                WHERE email = :email AND role IN ('customer', 'Director')
                 LIMIT 1
             ");
             $stmt->execute([':email' => $email]);
@@ -31,10 +37,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$user || !password_verify($password, $user['password_hash'])) {
                 $error = 'Email or password is incorrect.';
+            } elseif ($isDirectorLogin && $user['role'] !== 'Director') {
+                $error = 'This sign-in is for Director accounts.';
             } else {
-                start_customer_session($user);
+                start_role_session($user, $user['role']);
                 $_SESSION['welcome_message'] = 'Welcome back, ' . $user['full_name'] . '!';
-                header('Location: ' . $returnTo);
+                header('Location: ' . ($user['role'] === 'Director' ? 'director-dashboard.php' : $returnTo));
                 exit;
             }
         }
@@ -46,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Customer Login | Teyvat Go</title>
+  <title><?= $isDirectorLogin ? 'Director Login' : 'Login' ?> | Teyvat Go</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Freeman&family=Inter:wght@500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
@@ -192,17 +200,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   </div>
   <main class="login-page">
     <section class="login-panel" aria-labelledby="login-heading">
-    <h1 id="login-heading">Login</h1>
-    <p class="login-intro">Welcome back! Log in to manage your bookings and explore your upcoming adventures.</p>
+    <h1 id="login-heading"><?= $isDirectorLogin ? 'Director Login' : 'Login' ?></h1>
+    <p class="login-intro">
+      <?= $isDirectorLogin
+        ? 'Sign in with your Director account to access the management portal.'
+        : 'Welcome back! Log in to continue to your Teyvat Go account.' ?>
+    </p>
     <?php if ($error !== ''): ?>
       <p class="login-error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
     <?php endif; ?>
     <?php if (isset($_GET['logged_out'])): ?>
       <p class="login-status" role="status">You have been signed out.</p>
     <?php endif; ?>
-    <form method="POST" action="login.php">
+    <form method="POST" action="<?= $isDirectorLogin ? 'login.php?role=director' : 'login.php' ?>">
       <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
       <input type="hidden" name="return_to" value="<?= htmlspecialchars($returnTo, ENT_QUOTES, 'UTF-8') ?>">
+      <input type="hidden" name="login_mode" value="<?= $isDirectorLogin ? 'director' : 'shared' ?>">
       <div class="login-field">
         <label for="email">Email</label>
         <input id="email" name="email" type="email" maxlength="100" autocomplete="email" required>
@@ -211,9 +224,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <label for="password">Password</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required>
       </div>
-      <button class="login-submit" type="submit">Login</button>
+      <button class="login-submit" type="submit"><?= $isDirectorLogin ? 'Director Login' : 'Login' ?></button>
     </form>
-    <p class="login-register-link">Are you new to Teyvat Go? <a href="register.php?return_to=<?= rawurlencode($returnTo) ?>">Create an account.</a></p>
+    <?php if ($isDirectorLogin): ?>
+      <p class="login-register-link">Customer? <a href="login.php">Use the customer login.</a></p>
+    <?php else: ?>
+      <p class="login-register-link">Are you new to Teyvat Go? <a href="register.php?return_to=<?= rawurlencode($returnTo) ?>">Create an account.</a></p>
+      <p class="login-register-link">Director? <a href="director-dashboard.php">Sign in to the management portal.</a></p>
+    <?php endif; ?>
     </section>
   </main>
 </body>

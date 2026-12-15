@@ -1,12 +1,9 @@
 <?php
 require_once __DIR__ . '/auth.php';
 $brandOnly = !empty($navbarBrandOnly);
-if (!$brandOnly) {
-    $loginReturnTo = safe_return_to(basename($_SERVER['SCRIPT_NAME'] ?? 'about.php'));
-}
 ?>
 <header class="navbar">
-  <a href="mondstadt.php" class="logo">
+  <a href="<?= director_is_authenticated() ? 'director-dashboard.php' : 'mondstadt.php' ?>" class="logo">
     <svg class="brand-icon" viewBox="0 0 44 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
         <linearGradient id="forward-icon" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
@@ -22,6 +19,7 @@ if (!$brandOnly) {
 
   <?php if (!$brandOnly): ?>
   <nav class="nav-links">
+    <?php if (!director_is_authenticated()): ?>
     <details class="destination-menu">
       <summary>DESTINATIONS</summary>
       <div class="destination-dropdown">
@@ -36,12 +34,9 @@ if (!$brandOnly) {
     </details>
     <a href="about.php">ABOUT US</a>
     <a href="about.php#contact">CONTACT</a>
-
-    <?php if (customer_is_authenticated()): ?>
-      <?php require __DIR__ . '/profile-menu.php'; ?>
-    <?php else: ?>
-      <a href="login.php?return_to=<?= rawurlencode($loginReturnTo) ?>" class="btn-login">LOGIN / REGISTER</a>
     <?php endif; ?>
+
+    <?php require __DIR__ . '/customer-nav-links.php'; ?>
   </nav>
   <?php endif; ?>
 </header>

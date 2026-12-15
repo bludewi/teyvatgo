@@ -13,6 +13,11 @@ if (customer_is_authenticated()) {
     exit;
 }
 
+if (director_is_authenticated()) {
+    header('Location: director-dashboard.php');
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $firstName = trim($_POST['first_name'] ?? '');
     $lastName = trim($_POST['last_name'] ?? '');
