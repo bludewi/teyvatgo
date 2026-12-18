@@ -97,6 +97,22 @@ $selectedAddOns = array_values(array_intersect(
     array_keys($addonOptions)
 ));
 $formError = '';
+$contactDraft = is_array($draft['contact'] ?? null) ? $draft['contact'] : [];
+$contactEmail = is_string($contactDraft['email'] ?? null) ? $contactDraft['email'] : '';
+$contactAddress = is_string($contactDraft['address'] ?? null) ? $contactDraft['address'] : '';
+$storedPassengers = is_array($draft['passengers'] ?? null) ? $draft['passengers'] : [];
+$passengerRecords = [];
+
+for ($travelerNumber = 1; $travelerNumber <= $travelers; $travelerNumber++) {
+    $passenger = $storedPassengers[$travelerNumber] ?? [];
+    $passenger = is_array($passenger) ? $passenger : [];
+    $passengerRecords[$travelerNumber] = [
+        'first_name' => is_string($passenger['first_name'] ?? null) ? $passenger['first_name'] : '',
+        'last_name' => is_string($passenger['last_name'] ?? null) ? $passenger['last_name'] : '',
+        'phone' => is_string($passenger['phone'] ?? null) ? $passenger['phone'] : ''
+    ];
+}
+
 if ($availableSlots > 0 && $storedTravelers !== false && $storedTravelers > $availableSlots) {
     $formError = 'Package availability changed. The traveler count has been adjusted to the remaining slots.';
 }
@@ -161,6 +177,96 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'trip') {
             header('Location: ' . $tripUrl . '&step=travelers');
             exit;
         }
+    }
+}
+
+if ($step !== 'trip' && $travelDate === '') {
+    header('Location: ' . $tripUrl . '&step=trip');
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'travelers') {
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        $formError = 'Your session expired. Please reload this page and try again.';
+    } else {
+        $errors = [];
+        $submittedEmail = $_POST['contact_email'] ?? '';
+        $submittedAddress = $_POST['contact_address'] ?? '';
+        $contactEmail = is_string($submittedEmail) ? trim($submittedEmail) : '';
+        $contactAddress = is_string($submittedAddress) ? trim($submittedAddress) : '';
+
+        if (!filter_var($contactEmail, FILTER_VALIDATE_EMAIL) || strlen($contactEmail) > 150) {
+            $errors[] = 'Enter a valid contact email address.';
+        }
+        if ($contactAddress === '' || mb_strlen($contactAddress) > 255) {
+            $errors[] = 'Enter a complete address of no more than 255 characters.';
+        }
+
+        $submittedPassengers = $_POST['passengers'] ?? null;
+        if (!is_array($submittedPassengers)) {
+            $errors[] = 'Enter the required details for every traveler.';
+        } else {
+            if (count($submittedPassengers) !== $travelers) {
+                $errors[] = 'Traveler details must match the selected traveler count.';
+            }
+            $passengerRecords = [];
+            for ($travelerNumber = 1; $travelerNumber <= $travelers; $travelerNumber++) {
+                $submittedPassenger = $submittedPassengers[$travelerNumber] ?? [];
+                $submittedPassenger = is_array($submittedPassenger) ? $submittedPassenger : [];
+                $firstName = $submittedPassenger['first_name'] ?? '';
+                $lastName = $submittedPassenger['last_name'] ?? '';
+                $phone = $submittedPassenger['phone'] ?? '';
+                $firstName = is_string($firstName) ? trim($firstName) : '';
+                $lastName = is_string($lastName) ? trim($lastName) : '';
+                $phone = is_string($phone) ? trim($phone) : '';
+
+                $passengerRecords[$travelerNumber] = [
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'phone' => $phone
+                ];
+
+                $validFirstName = preg_match("/^[A-Za-zÀ-ÿ\\s'-]{2,100}$/", $firstName) === 1;
+                $validLastName = preg_match("/^[A-Za-zÀ-ÿ\\s'-]{2,100}$/", $lastName) === 1;
+                $validPhone = preg_match('/^09\\d{8,9}$/', $phone) === 1;
+                if (!$validFirstName || !$validLastName || !$validPhone) {
+                    $errors[] = 'Complete valid names and a Philippine mobile number for Traveler #' . $travelerNumber . '.';
+                }
+            }
+        }
+
+        if ($errors === []) {
+            $_SESSION['booking_drafts'][$packageCode]['contact'] = [
+                'email' => $contactEmail,
+                'address' => $contactAddress
+            ];
+            $_SESSION['booking_drafts'][$packageCode]['passengers'] = $passengerRecords;
+            header('Location: ' . $tripUrl . '&step=review');
+            exit;
+        }
+
+        $formError = implode(' ', $errors);
+    }
+}
+
+if ($step === 'review') {
+    $savedContact = is_array($draft['contact'] ?? null) ? $draft['contact'] : [];
+    $savedPassengers = is_array($draft['passengers'] ?? null) ? $draft['passengers'] : [];
+    $hasEveryPassenger = count($savedPassengers) === $travelers;
+    for ($travelerNumber = 1; $travelerNumber <= $travelers; $travelerNumber++) {
+        if (!isset($savedPassengers[$travelerNumber]) || !is_array($savedPassengers[$travelerNumber])) {
+            $hasEveryPassenger = false;
+            break;
+        }
+    }
+
+    if (
+        !$hasEveryPassenger ||
+        empty($savedContact['email']) ||
+        empty($savedContact['address'])
+    ) {
+        header('Location: ' . $tripUrl . '&step=travelers');
+        exit;
     }
 }
 
@@ -467,6 +573,24 @@ $travelDateDisplay = $travelDate !== ''
       margin-top: 3rem;
     }
 
+    .booking-passenger-card {
+      padding: 1.1rem 0;
+      border-bottom: 1px solid #ccc;
+    }
+
+    .booking-passenger-card h3 {
+      margin: 0 0 1rem;
+      color: #053264;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .booking-passenger-fields {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
     .booking-traveler-list h2 {
       margin-bottom: 1.2rem;
       color: #111;
@@ -490,6 +614,15 @@ $travelDateDisplay = $travelDate !== ''
     .booking-review-list dd {
       margin: 0;
       color: #222;
+    }
+
+    .booking-review-passengers {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+
+    .booking-review-passengers li + li {
+      margin-top: 0.4rem;
     }
 
     .booking-terms {
@@ -565,6 +698,7 @@ $travelDateDisplay = $travelDate !== ''
       }
 
       .booking-fields,
+      .booking-passenger-fields,
       .booking-addons {
         grid-template-columns: 1fr;
       }
@@ -717,51 +851,94 @@ $travelDateDisplay = $travelDate !== ''
           </form>
 
         <?php elseif ($step === 'travelers'): ?>
-          <h2>YOUR DETAILS</h2>
-          <div class="booking-fields">
-            <div class="booking-field">
-              <label for="contact-first-name">First Name</label>
-              <input id="contact-first-name" type="text" placeholder="First name">
-            </div>
-            <div class="booking-field">
-              <label for="contact-last-name">Last Name</label>
-              <input id="contact-last-name" type="text" placeholder="Last name">
-            </div>
-            <div class="booking-field">
-              <label for="contact-email">Email Address</label>
-              <input id="contact-email" type="email" placeholder="Email address">
-            </div>
-            <div class="booking-field">
-              <label for="contact-phone">Contact Number</label>
-              <input id="contact-phone" type="tel" placeholder="Contact number">
-            </div>
-            <div class="booking-field booking-field-wide">
-              <label for="contact-address">Complete Address</label>
-              <input id="contact-address" type="text" placeholder="Complete address">
-            </div>
-          </div>
+          <form id="booking-travelers-form" method="post"
+            action="<?= htmlspecialchars($tripUrl . '&step=travelers', ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+            <?php if ($formError !== ''): ?>
+              <p role="alert" style="margin-bottom: 1rem; color: #8a1111; font-weight: 600;">
+                <?= htmlspecialchars($formError, ENT_QUOTES, 'UTF-8') ?>
+              </p>
+            <?php endif; ?>
 
-          <section class="booking-traveler-list">
-            <h2>Travelers</h2>
-            <div class="booking-field">
-              <label>Traveler #1 (Lead Traveler)</label>
-              <div class="booking-fields">
-                <input type="text" aria-label="Traveler 1 first name" placeholder="First Name">
-                <input type="text" aria-label="Traveler 1 last name" placeholder="Last Name">
-                <input type="tel" aria-label="Traveler 1 contact number" placeholder="Contact Number">
+            <h2>YOUR DETAILS</h2>
+            <div class="booking-fields">
+              <div class="booking-field">
+                <label for="contact-email">Email Address</label>
+                <input id="contact-email" name="contact_email" type="email" maxlength="150"
+                  value="<?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?>" required>
+              </div>
+              <div class="booking-field booking-field-wide">
+                <label for="contact-address">Complete Address</label>
+                <input id="contact-address" name="contact_address" type="text" maxlength="255"
+                  value="<?= htmlspecialchars($contactAddress, ENT_QUOTES, 'UTF-8') ?>" required>
               </div>
             </div>
-          </section>
-          <div class="booking-page-actions">
-            <a class="booking-page-button booking-page-button-secondary" href="<?= htmlspecialchars($tripUrl . '&step=trip', ENT_QUOTES, 'UTF-8') ?>">&lt; Back</a>
-            <a class="booking-page-button" href="<?= htmlspecialchars($tripUrl . '&step=review', ENT_QUOTES, 'UTF-8') ?>">Next: Review &gt;</a>
-          </div>
+
+            <section class="booking-traveler-list">
+              <h2>Travelers</h2>
+              <?php for ($travelerNumber = 1; $travelerNumber <= $travelers; $travelerNumber++): ?>
+                <?php $passenger = $passengerRecords[$travelerNumber]; ?>
+                <div class="booking-passenger-card">
+                  <h3>
+                    Traveler #<?= $travelerNumber ?>
+                    <?= $travelerNumber === 1 ? '(Lead Traveler / Primary Contact)' : '' ?>
+                  </h3>
+                  <div class="booking-passenger-fields">
+                    <div class="booking-field">
+                      <label for="traveler-<?= $travelerNumber ?>-first-name">First Name</label>
+                      <input id="traveler-<?= $travelerNumber ?>-first-name"
+                        name="passengers[<?= $travelerNumber ?>][first_name]" type="text"
+                        maxlength="100" value="<?= htmlspecialchars($passenger['first_name'], ENT_QUOTES, 'UTF-8') ?>"
+                        autocomplete="given-name" required>
+                    </div>
+                    <div class="booking-field">
+                      <label for="traveler-<?= $travelerNumber ?>-last-name">Last Name</label>
+                      <input id="traveler-<?= $travelerNumber ?>-last-name"
+                        name="passengers[<?= $travelerNumber ?>][last_name]" type="text"
+                        maxlength="100" value="<?= htmlspecialchars($passenger['last_name'], ENT_QUOTES, 'UTF-8') ?>"
+                        autocomplete="family-name" required>
+                    </div>
+                    <div class="booking-field">
+                      <label for="traveler-<?= $travelerNumber ?>-phone">Contact Number</label>
+                      <input id="traveler-<?= $travelerNumber ?>-phone"
+                        name="passengers[<?= $travelerNumber ?>][phone]" type="tel"
+                        inputmode="numeric" pattern="09[0-9]{8,9}" maxlength="11"
+                        value="<?= htmlspecialchars($passenger['phone'], ENT_QUOTES, 'UTF-8') ?>"
+                        autocomplete="tel" required>
+                    </div>
+                  </div>
+                </div>
+              <?php endfor; ?>
+            </section>
+
+            <div class="booking-page-actions">
+              <a class="booking-page-button booking-page-button-secondary"
+                href="<?= htmlspecialchars($tripUrl . '&step=trip', ENT_QUOTES, 'UTF-8') ?>">&lt; Back</a>
+              <button class="booking-page-button" type="submit">Next: Review &gt;</button>
+            </div>
+          </form>
 
         <?php else: ?>
           <dl class="booking-review-list">
             <div><dt>Travel Date</dt><dd><?= htmlspecialchars($travelDateDisplay, ENT_QUOTES, 'UTF-8') ?></dd></div>
-            <div><dt>Lead Traveler</dt><dd>Traveler name</dd></div>
+            <div><dt>Contact Email</dt><dd><?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?></dd></div>
+            <div><dt>Complete Address</dt><dd><?= htmlspecialchars($contactAddress, ENT_QUOTES, 'UTF-8') ?></dd></div>
+            <div><dt>Lead Traveler</dt><dd>
+              <?= htmlspecialchars($passengerRecords[1]['first_name'] . ' ' . $passengerRecords[1]['last_name'], ENT_QUOTES, 'UTF-8') ?>
+              (<?= htmlspecialchars($passengerRecords[1]['phone'], ENT_QUOTES, 'UTF-8') ?>)
+            </dd></div>
             <div><dt>Number of Travelers</dt><dd><?= (int)$travelers ?></dd></div>
+            <div><dt>Traveler List</dt><dd>
+              <ul class="booking-review-passengers">
+                <?php foreach ($passengerRecords as $travelerNumber => $passenger): ?>
+                  <li>
+                    Traveler #<?= (int)$travelerNumber ?>:
+                    <?= htmlspecialchars($passenger['first_name'] . ' ' . $passenger['last_name'], ENT_QUOTES, 'UTF-8') ?>
+                    — <?= htmlspecialchars($passenger['phone'], ENT_QUOTES, 'UTF-8') ?>
+                  </li>
+                <?php endforeach; ?>
+              </ul>
+            </dd></div>
             <div><dt>Selected Add-Ons</dt><dd>
               <?= $selectedAddOns === []
                 ? 'None selected'
