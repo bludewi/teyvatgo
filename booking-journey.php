@@ -52,6 +52,15 @@ $packages = [
         'stops' => 'Zapolyarny Palace Outskirts, Frost-bound Valleys, Glacial Outposts'
     ]
 ];
+$availableSlotsByPackage = [
+    'MOND-01' => 14,
+    'LIYUE-02' => 8,
+    'INAZ-03' => 6,
+    'SUME-04' => 11,
+    'FONT-05' => 4,
+    'NATL-06' => 7,
+    'SNEZ-07' => 0
+];
 
 $packageCode = $_GET['package'] ?? 'MOND-01';
 if (!is_string($packageCode) || !isset($packages[$packageCode])) {
@@ -65,6 +74,7 @@ if (!in_array($step, ['trip', 'travelers', 'review'], true)) {
 }
 
 $package = $packages[$packageCode];
+$availableSlots = $availableSlotsByPackage[$packageCode];
 $price = number_format($package['price']);
 $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
 $addonOptions = [
@@ -78,16 +88,23 @@ $draft = isset($drafts[$packageCode]) && is_array($drafts[$packageCode])
     ? $drafts[$packageCode]
     : [];
 $travelDate = is_string($draft['travel_date'] ?? null) ? $draft['travel_date'] : '';
-$travelers = filter_var($draft['travelers'] ?? 1, FILTER_VALIDATE_INT);
-$travelers = $travelers !== false && $travelers >= 1 && $travelers <= 20 ? $travelers : 1;
+$storedTravelers = filter_var($draft['travelers'] ?? 1, FILTER_VALIDATE_INT);
+$travelers = $storedTravelers !== false && $storedTravelers >= 1
+    ? min($storedTravelers, max(1, $availableSlots))
+    : 1;
 $selectedAddOns = array_values(array_intersect(
     is_array($draft['add_ons'] ?? null) ? $draft['add_ons'] : [],
     array_keys($addonOptions)
 ));
 $formError = '';
+if ($availableSlots > 0 && $storedTravelers !== false && $storedTravelers > $availableSlots) {
+    $formError = 'Package availability changed. The traveler count has been adjusted to the remaining slots.';
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'trip') {
-    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+    if ($availableSlots === 0) {
+        $formError = 'This package is fully booked. Please choose another package.';
+    } elseif (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
         $formError = 'Your session expired. Please reload this page and try again.';
     } else {
         $submittedDate = $_POST['travel_date'] ?? '';
@@ -110,8 +127,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'trip') {
             $hasErrors = true;
         }
 
-        if ($submittedTravelers === false || $submittedTravelers < 1 || $submittedTravelers > 20) {
-            $formError = 'Choose between 1 and 20 travelers.';
+        if ($submittedTravelers === false || $submittedTravelers < 1 || $submittedTravelers > $availableSlots) {
+            $formError = 'Choose between 1 and ' . $availableSlots . ' travelers; only ' . $availableSlots . ' package slots are available.';
             $hasErrors = true;
         } else {
             $travelers = $submittedTravelers;
@@ -342,6 +359,17 @@ $travelDateDisplay = $travelDate !== ''
     .booking-traveler-control input::-webkit-outer-spin-button {
       margin: 0;
       appearance: none;
+    }
+
+    .booking-availability-note {
+      margin-top: 0.45rem;
+      color: #555;
+      font-size: 0.85rem;
+    }
+
+    .booking-availability-note.is-full {
+      color: #8a1111;
+      font-weight: 600;
     }
 
     .booking-addon-heading {
@@ -630,12 +658,19 @@ $travelDateDisplay = $travelDate !== ''
               <label for="traveler-count">Number of Travelers</label>
               <div class="booking-traveler-control">
                 <button type="button" data-traveler-adjust="-1" aria-label="Decrease travelers"
-                  <?= $travelers <= 1 ? 'disabled' : '' ?>>−</button>
-                <input id="traveler-count" name="travelers" type="number" min="1" max="20"
+                  <?= $travelers <= 1 || $availableSlots === 0 ? 'disabled' : '' ?>>−</button>
+                <input id="traveler-count" name="travelers" type="number" min="1"
+                  max="<?= max(1, (int)$availableSlots) ?>"
+                  <?= $availableSlots === 0 ? 'disabled' : '' ?>
                   value="<?= (int)$travelers ?>" required>
                 <button type="button" data-traveler-adjust="1" aria-label="Increase travelers"
-                  <?= $travelers >= 20 ? 'disabled' : '' ?>>+</button>
+                  <?= $travelers >= $availableSlots || $availableSlots === 0 ? 'disabled' : '' ?>>+</button>
               </div>
+              <p class="booking-availability-note <?= $availableSlots === 0 ? 'is-full' : '' ?>" role="status">
+                <?= $availableSlots === 0
+                  ? 'This package is fully booked.'
+                  : htmlspecialchars($availableSlots . ' package slots available.', ENT_QUOTES, 'UTF-8') ?>
+              </p>
             </div>
           </div>
 
@@ -675,7 +710,9 @@ $travelDateDisplay = $travelDate !== ''
             <div class="booking-price-total"><span>Estimated Total</span><span id="booking-estimated-total"><?= number_format($estimatedTotal) ?> PHP</span></div>
           </div>
           <div class="booking-page-actions">
-            <button class="booking-page-button" type="submit">Next: Travelers &gt;</button>
+            <button class="booking-page-button" type="submit" <?= $availableSlots === 0 ? 'disabled' : '' ?>>
+              Next: Travelers &gt;
+            </button>
           </div>
           </form>
 
@@ -767,6 +804,7 @@ $travelDateDisplay = $travelDate !== ''
 
       const travelerInput = document.getElementById('traveler-count');
       const basePrice = Number(form.dataset.basePrice);
+      const maxTravelers = Number(travelerInput.max);
       const addonInputs = Array.from(form.querySelectorAll('[data-addon-price]'));
       const addonLines = document.getElementById('booking-addon-lines');
       const baseTotal = document.getElementById('booking-base-total');
@@ -781,7 +819,7 @@ $travelDateDisplay = $travelDate !== ''
       function updateEstimate() {
         const parsedTravelers = Number.parseInt(travelerInput.value, 10);
         const travelers = Number.isInteger(parsedTravelers)
-          ? Math.min(20, Math.max(1, parsedTravelers))
+          ? Math.min(maxTravelers, Math.max(1, parsedTravelers))
           : 1;
         const selectedAddons = addonInputs.filter(function (input) {
           return input.checked;
@@ -818,14 +856,14 @@ $travelDateDisplay = $travelDate !== ''
         }
 
         form.querySelector('[data-traveler-adjust="-1"]').disabled = travelers <= 1;
-        form.querySelector('[data-traveler-adjust="1"]').disabled = travelers >= 20;
+        form.querySelector('[data-traveler-adjust="1"]').disabled = travelers >= maxTravelers;
       }
 
       form.querySelectorAll('[data-traveler-adjust]').forEach(function (button) {
         button.addEventListener('click', function () {
           const current = Number.parseInt(travelerInput.value, 10) || 1;
           const adjustment = Number(button.dataset.travelerAdjust);
-          travelerInput.value = String(Math.min(20, Math.max(1, current + adjustment)));
+          travelerInput.value = String(Math.min(maxTravelers, Math.max(1, current + adjustment)));
           updateEstimate();
         });
       });
