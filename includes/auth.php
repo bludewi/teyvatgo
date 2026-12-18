@@ -38,9 +38,19 @@ function safe_return_to($destination): string
         'snezhnaya.php#book'
     ];
 
-    return is_string($destination) && in_array($destination, $allowedDestinations, true)
-        ? $destination
-        : 'about.php';
+    if (is_string($destination) && in_array($destination, $allowedDestinations, true)) {
+        return $destination;
+    }
+
+    $packageCodes = 'MOND-01|LIYUE-02|INAZ-03|SUME-04|FONT-05|NATL-06|SNEZ-07';
+    if (
+        is_string($destination) &&
+        preg_match('/^booking-journey\.php\?package=(' . $packageCodes . ')&step=review$/D', $destination) === 1
+    ) {
+        return $destination;
+    }
+
+    return 'about.php';
 }
 
 function booking_return_to(string $packageCode): string
@@ -84,8 +94,14 @@ function csrf_token_is_valid($token): bool
 
 function start_customer_session(array $user): void
 {
+    $bookingDrafts = is_array($_SESSION['booking_drafts'] ?? null)
+        ? $_SESSION['booking_drafts']
+        : [];
     session_regenerate_id(true);
     $_SESSION = [];
+    if ($bookingDrafts !== []) {
+        $_SESSION['booking_drafts'] = $bookingDrafts;
+    }
     $_SESSION['user_id'] = (int)$user['user_id'];
     $_SESSION['full_name'] = $user['full_name'];
     $_SESSION['role'] = 'customer';

@@ -1,5 +1,7 @@
 <?php
-require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/includes/booking-inventory.php';
+release_expired_pending_bookings($pdo);
 
 $packages = [
     'MOND-01' => [
@@ -52,15 +54,6 @@ $packages = [
         'stops' => 'Zapolyarny Palace Outskirts, Frost-bound Valleys, Glacial Outposts'
     ]
 ];
-$availableSlotsByPackage = [
-    'MOND-01' => 14,
-    'LIYUE-02' => 8,
-    'INAZ-03' => 6,
-    'SUME-04' => 11,
-    'FONT-05' => 4,
-    'NATL-06' => 7,
-    'SNEZ-07' => 0
-];
 
 $packageCode = $_GET['package'] ?? 'MOND-01';
 if (!is_string($packageCode) || !isset($packages[$packageCode])) {
@@ -74,14 +67,35 @@ if (!in_array($step, ['trip', 'travelers', 'review'], true)) {
 }
 
 $package = $packages[$packageCode];
-$availableSlots = $availableSlotsByPackage[$packageCode];
+$packagePriceStatement = $pdo->prepare('SELECT base_price FROM packages WHERE package_code = :package_code');
+$packagePriceStatement->execute([':package_code' => $packageCode]);
+$databasePrice = $packagePriceStatement->fetchColumn();
+if ($databasePrice === false) {
+    http_response_code(404);
+    exit('Package not found.');
+}
+$package['price'] = (float)$databasePrice;
+
+$availability = get_package_availability($pdo);
+if (!array_key_exists($packageCode, $availability)) {
+    http_response_code(503);
+    exit('Package availability is unavailable. Please try again later.');
+}
+$availableSlots = $availability[$packageCode];
 $price = number_format($package['price']);
 $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
-$addonOptions = [
-    'insurance' => ['label' => 'Travel Insurance', 'price' => 800],
-    'meals' => ['label' => 'Lunch & Dinner Package', 'price' => 2000],
-    'transfer' => ['label' => 'Premium Transfer Service', 'price' => 1500]
-];
+$addonOptions = [];
+$addonStatement = $pdo->query("
+    SELECT addon_code, addon_name, price_per_traveler
+    FROM addons
+    ORDER BY display_order, addon_code
+");
+foreach ($addonStatement->fetchAll() as $addon) {
+    $addonOptions[$addon['addon_code']] = [
+        'label' => $addon['addon_name'],
+        'price' => (float)$addon['price_per_traveler']
+    ];
+}
 
 $drafts = $_SESSION['booking_drafts'] ?? [];
 $draft = isset($drafts[$packageCode]) && is_array($drafts[$packageCode])
@@ -246,6 +260,163 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'travelers') {
         }
 
         $formError = implode(' ', $errors);
+    }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'review') {
+    require_customer($tripUrl . '&step=review');
+
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        $formError = 'Your session expired. Please reload this page and try again.';
+    } elseif (($_POST['agree_terms'] ?? null) !== '1') {
+        $formError = 'Please agree to the booking terms before confirming your reservation.';
+    } else {
+        $travelDateObject = DateTime::createFromFormat('!Y-m-d', $travelDate);
+        $validTravelDate = $travelDateObject
+            && $travelDateObject->format('Y-m-d') === $travelDate
+            && $travelDate >= date('Y-m-d');
+        $validContact = filter_var($contactEmail, FILTER_VALIDATE_EMAIL)
+            && strlen($contactEmail) <= 150
+            && $contactAddress !== ''
+            && mb_strlen($contactAddress) <= 255;
+        $validPassengers = count($passengerRecords) === $travelers;
+
+        foreach ($passengerRecords as $passenger) {
+            if (
+                preg_match("/^[A-Za-zÀ-ÿ\\s'-]{2,100}$/", $passenger['first_name']) !== 1 ||
+                preg_match("/^[A-Za-zÀ-ÿ\\s'-]{2,100}$/", $passenger['last_name']) !== 1 ||
+                preg_match('/^09\\d{8,9}$/', $passenger['phone']) !== 1
+            ) {
+                $validPassengers = false;
+                break;
+            }
+        }
+
+        if (!$validTravelDate || !$validContact || !$validPassengers) {
+            $formError = 'Some booking details are missing or invalid. Please review the traveler information.';
+        } else {
+            $pdo->beginTransaction();
+            try {
+                $inventoryStatement = $pdo->prepare("
+                    SELECT available_slots
+                    FROM package_inventory
+                    WHERE package_code = :package_code
+                    FOR UPDATE
+                ");
+                $inventoryStatement->execute([':package_code' => $packageCode]);
+                $lockedAvailableSlots = $inventoryStatement->fetchColumn();
+
+                if ($lockedAvailableSlots === false) {
+                    throw new RuntimeException('Package inventory is unavailable for this reservation.');
+                }
+
+                $lockedAvailableSlots = (int)$lockedAvailableSlots;
+                if ($travelers > $lockedAvailableSlots) {
+                    $pdo->rollBack();
+                    $availableSlots = $lockedAvailableSlots;
+                    $formError = 'Only ' . $availableSlots . ' package slots remain. Return to Trip and update your traveler count.';
+                } else {
+                    $leadTraveler = $passengerRecords[1];
+                    $bookingReference = 'TGV-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(5)));
+                    $invoiceReference = 'INV-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(5)));
+
+                    $bookingStatement = $pdo->prepare("
+                        INSERT INTO bookings (
+                            booking_reference, invoice_reference, booking_status, payment_status, payment_deadline,
+                            customer_id, package_code, first_name, last_name, email, phone,
+                            address, travel_date, travelers, total_price
+                        ) VALUES (
+                            :booking_reference, :invoice_reference, 'Pending', 'Pending', DATE_ADD(NOW(), INTERVAL 24 HOUR),
+                            :customer_id, :package_code, :first_name, :last_name, :email, :phone,
+                            :address, :travel_date, :travelers, :total_price
+                        )
+                    ");
+
+                    $addonUnitTotal = 0;
+                    foreach ($selectedAddOns as $addon) {
+                        $addonUnitTotal += $addonOptions[$addon]['price'];
+                    }
+                    $totalPrice = ($package['price'] + $addonUnitTotal) * $travelers;
+
+                    $bookingStatement->execute([
+                        ':booking_reference' => $bookingReference,
+                        ':invoice_reference' => $invoiceReference,
+                        ':customer_id' => (int)$_SESSION['user_id'],
+                        ':package_code' => $packageCode,
+                        ':first_name' => $leadTraveler['first_name'],
+                        ':last_name' => $leadTraveler['last_name'],
+                        ':email' => $contactEmail,
+                        ':phone' => $leadTraveler['phone'],
+                        ':address' => $contactAddress,
+                        ':travel_date' => $travelDate,
+                        ':travelers' => $travelers,
+                        ':total_price' => $totalPrice
+                    ]);
+                    $bookingId = (int)$pdo->lastInsertId();
+
+                    $passengerStatement = $pdo->prepare("
+                        INSERT INTO booking_passengers (
+                            booking_id, passenger_number, first_name, last_name, phone, is_lead
+                        ) VALUES (
+                            :booking_id, :passenger_number, :first_name, :last_name, :phone, :is_lead
+                        )
+                    ");
+                    foreach ($passengerRecords as $travelerNumber => $passenger) {
+                        $passengerStatement->execute([
+                            ':booking_id' => $bookingId,
+                            ':passenger_number' => (int)$travelerNumber,
+                            ':first_name' => $passenger['first_name'],
+                            ':last_name' => $passenger['last_name'],
+                            ':phone' => $passenger['phone'],
+                            ':is_lead' => $travelerNumber === 1 ? 1 : 0
+                        ]);
+                    }
+
+                    $addonStatement = $pdo->prepare("
+                        INSERT INTO booking_addons (
+                            booking_id, addon_code, quantity, unit_price
+                        ) VALUES (
+                            :booking_id, :addon_code, :quantity, :unit_price
+                        )
+                    ");
+                    foreach ($selectedAddOns as $addon) {
+                        $unitPrice = $addonOptions[$addon]['price'];
+                        $addonStatement->execute([
+                            ':booking_id' => $bookingId,
+                            ':addon_code' => $addon,
+                            ':quantity' => $travelers,
+                            ':unit_price' => $unitPrice
+                        ]);
+                    }
+
+                    $reserveSlots = $pdo->prepare("
+                        UPDATE package_inventory
+                        SET available_slots = available_slots - :travelers
+                        WHERE package_code = :package_code
+                          AND available_slots >= :minimum_available
+                    ");
+                    $reserveSlots->execute([
+                        ':travelers' => $travelers,
+                        ':package_code' => $packageCode,
+                        ':minimum_available' => $travelers
+                    ]);
+                    if ($reserveSlots->rowCount() !== 1) {
+                        throw new RuntimeException('Could not reserve package inventory for this booking.');
+                    }
+
+                    $pdo->commit();
+                    unset($_SESSION['booking_drafts'][$packageCode]);
+                    header('Location: booking-confirmation.php?reference=' . rawurlencode($bookingReference));
+                    exit;
+                }
+            } catch (Throwable $exception) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+
+                throw $exception;
+            }
+        }
     }
 }
 
@@ -810,21 +981,19 @@ $travelDateDisplay = $travelDate !== ''
 
           <h2 class="booking-addon-heading">Optional Expedition Add-Ons</h2>
           <div class="booking-addons">
-            <label class="booking-addon">
-              <input type="checkbox" name="add_ons[]" value="insurance" data-addon-price="800"
-                <?= in_array('insurance', $selectedAddOns, true) ? 'checked' : '' ?>>
-              <span>Travel Insurance<small>₱800 per traveler</small></span>
-            </label>
-            <label class="booking-addon">
-              <input type="checkbox" name="add_ons[]" value="meals" data-addon-price="2000"
-                <?= in_array('meals', $selectedAddOns, true) ? 'checked' : '' ?>>
-              <span>Lunch &amp; Dinner Package<small>₱2,000 per traveler</small></span>
-            </label>
-            <label class="booking-addon">
-              <input type="checkbox" name="add_ons[]" value="transfer" data-addon-price="1500"
-                <?= in_array('transfer', $selectedAddOns, true) ? 'checked' : '' ?>>
-              <span>Premium Transfer Service<small>₱1,500 per traveler</small></span>
-            </label>
+            <?php foreach ($addonOptions as $addonCode => $addon): ?>
+              <label class="booking-addon">
+                <input type="checkbox" name="add_ons[]"
+                  value="<?= htmlspecialchars($addonCode, ENT_QUOTES, 'UTF-8') ?>"
+                  data-addon-price="<?= htmlspecialchars((string)$addon['price'], ENT_QUOTES, 'UTF-8') ?>"
+                  data-addon-label="<?= htmlspecialchars($addon['label'], ENT_QUOTES, 'UTF-8') ?>"
+                  <?= in_array($addonCode, $selectedAddOns, true) ? 'checked' : '' ?>>
+                <span>
+                  <?= htmlspecialchars($addon['label'], ENT_QUOTES, 'UTF-8') ?>
+                  <small><?= number_format($addon['price'], 2) ?> PHP per traveler</small>
+                </span>
+              </label>
+            <?php endforeach; ?>
           </div>
 
           <div class="booking-price-summary" aria-live="polite">
@@ -919,57 +1088,62 @@ $travelDateDisplay = $travelDate !== ''
           </form>
 
         <?php else: ?>
-          <dl class="booking-review-list">
-            <div><dt>Travel Date</dt><dd><?= htmlspecialchars($travelDateDisplay, ENT_QUOTES, 'UTF-8') ?></dd></div>
-            <div><dt>Contact Email</dt><dd><?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?></dd></div>
-            <div><dt>Complete Address</dt><dd><?= htmlspecialchars($contactAddress, ENT_QUOTES, 'UTF-8') ?></dd></div>
-            <div><dt>Lead Traveler</dt><dd>
-              <?= htmlspecialchars($passengerRecords[1]['first_name'] . ' ' . $passengerRecords[1]['last_name'], ENT_QUOTES, 'UTF-8') ?>
-              (<?= htmlspecialchars($passengerRecords[1]['phone'], ENT_QUOTES, 'UTF-8') ?>)
-            </dd></div>
-            <div><dt>Number of Travelers</dt><dd><?= (int)$travelers ?></dd></div>
-            <div><dt>Traveler List</dt><dd>
-              <ul class="booking-review-passengers">
-                <?php foreach ($passengerRecords as $travelerNumber => $passenger): ?>
-                  <li>
-                    Traveler #<?= (int)$travelerNumber ?>:
-                    <?= htmlspecialchars($passenger['first_name'] . ' ' . $passenger['last_name'], ENT_QUOTES, 'UTF-8') ?>
-                    — <?= htmlspecialchars($passenger['phone'], ENT_QUOTES, 'UTF-8') ?>
-                  </li>
-                <?php endforeach; ?>
-              </ul>
-            </dd></div>
-            <div><dt>Selected Add-Ons</dt><dd>
-              <?= $selectedAddOns === []
-                ? 'None selected'
-                : htmlspecialchars(implode(', ', array_map(function ($addon) use ($addonOptions) {
-                    return $addonOptions[$addon]['label'];
-                }, $selectedAddOns)), ENT_QUOTES, 'UTF-8') ?>
-            </dd></div>
-          </dl>
-
-          <section class="booking-traveler-list">
-            <h2>Payment Summary</h2>
-            <div class="booking-price-line"><span>Package Price × <?= (int)$travelers ?></span><span><?= number_format($packageTotal) ?> PHP</span></div>
-            <?php foreach ($selectedAddOns as $addon): ?>
-              <div class="booking-price-line">
-                <span><?= htmlspecialchars($addonOptions[$addon]['label'], ENT_QUOTES, 'UTF-8') ?> × <?= (int)$travelers ?></span>
-                <span><?= number_format($addonOptions[$addon]['price'] * $travelers) ?> PHP</span>
-              </div>
-            <?php endforeach; ?>
-            <?php if ($selectedAddOns === []): ?>
-              <div class="booking-price-line"><span>Optional add-ons</span><span>₱0</span></div>
+          <form method="post" action="<?= htmlspecialchars($tripUrl . '&step=review', ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+            <?php if ($formError !== ''): ?>
+              <p role="alert" style="margin-bottom: 1rem; color: #8a1111; font-weight: 600;">
+                <?= htmlspecialchars($formError, ENT_QUOTES, 'UTF-8') ?>
+              </p>
             <?php endif; ?>
-            <div class="booking-price-total"><span>Total</span><span><?= number_format($estimatedTotal) ?> PHP</span></div>
-          </section>
-          <label class="booking-terms">
-            <input type="checkbox" aria-label="Agree to booking terms">
-            <span>I agree to the booking terms.</span>
-          </label>
-          <div class="booking-page-actions">
-            <a class="booking-page-button booking-page-button-secondary" href="<?= htmlspecialchars($tripUrl . '&step=travelers', ENT_QUOTES, 'UTF-8') ?>">&lt; Back</a>
-            <button class="booking-page-button" type="button" disabled>Confirm Reservation</button>
-          </div>
+            <h2>Review Your Reservation</h2>
+            <dl class="booking-review-list">
+              <div><dt>Selected Package</dt><dd>
+                <?= htmlspecialchars($packageCode . ' — ' . $package['nation'], ENT_QUOTES, 'UTF-8') ?>
+              </dd></div>
+              <div><dt>Travel Date</dt><dd><?= htmlspecialchars($travelDateDisplay, ENT_QUOTES, 'UTF-8') ?></dd></div>
+              <div><dt>Number of Travelers</dt><dd><?= (int)$travelers ?></dd></div>
+              <div><dt>Contact Email</dt><dd><?= htmlspecialchars($contactEmail, ENT_QUOTES, 'UTF-8') ?></dd></div>
+              <div><dt>Complete Address</dt><dd><?= htmlspecialchars($contactAddress, ENT_QUOTES, 'UTF-8') ?></dd></div>
+              <div><dt>Traveler List</dt><dd>
+                <ul class="booking-review-passengers">
+                  <?php foreach ($passengerRecords as $travelerNumber => $passenger): ?>
+                    <li>
+                      Traveler #<?= (int)$travelerNumber ?><?= $travelerNumber === 1 ? ' (Lead Traveler)' : '' ?>:
+                      <?= htmlspecialchars($passenger['first_name'] . ' ' . $passenger['last_name'], ENT_QUOTES, 'UTF-8') ?>
+                      — <?= htmlspecialchars($passenger['phone'], ENT_QUOTES, 'UTF-8') ?>
+                    </li>
+                  <?php endforeach; ?>
+                </ul>
+              </dd></div>
+            </dl>
+
+            <section class="booking-traveler-list">
+              <h2>Itemized Amount Due</h2>
+              <div class="booking-price-line">
+                <span><?= htmlspecialchars($package['nation'], ENT_QUOTES, 'UTF-8') ?> package × <?= (int)$travelers ?></span>
+                <span><?= number_format($packageTotal, 2) ?> PHP</span>
+              </div>
+              <?php foreach ($selectedAddOns as $addon): ?>
+                <div class="booking-price-line">
+                  <span><?= htmlspecialchars($addonOptions[$addon]['label'], ENT_QUOTES, 'UTF-8') ?> × <?= (int)$travelers ?></span>
+                  <span><?= number_format($addonOptions[$addon]['price'] * $travelers, 2) ?> PHP</span>
+                </div>
+              <?php endforeach; ?>
+              <?php if ($selectedAddOns === []): ?>
+                <div class="booking-price-line"><span>Optional add-ons</span><span>0.00 PHP</span></div>
+              <?php endif; ?>
+              <div class="booking-price-total"><span>Total Amount Due</span><span><?= number_format($estimatedTotal, 2) ?> PHP</span></div>
+            </section>
+
+            <label class="booking-terms">
+              <input type="checkbox" name="agree_terms" value="1" required>
+              <span>I agree to the booking terms and the 24-hour payment deadline.</span>
+            </label>
+            <div class="booking-page-actions">
+              <a class="booking-page-button booking-page-button-secondary" href="<?= htmlspecialchars($tripUrl . '&step=travelers', ENT_QUOTES, 'UTF-8') ?>">&lt; Back</a>
+              <button class="booking-page-button" type="submit">Confirm Reservation</button>
+            </div>
+          </form>
         <?php endif; ?>
       </section>
     </div>
@@ -987,12 +1161,6 @@ $travelDateDisplay = $travelDate !== ''
       const baseTotal = document.getElementById('booking-base-total');
       const estimatedTotal = document.getElementById('booking-estimated-total');
       const numberFormat = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 0 });
-      const addonLabels = {
-        insurance: 'Travel Insurance',
-        meals: 'Lunch & Dinner Package',
-        transfer: 'Premium Transfer Service'
-      };
-
       function updateEstimate() {
         const parsedTravelers = Number.parseInt(travelerInput.value, 10);
         const travelers = Number.isInteger(parsedTravelers)
@@ -1025,7 +1193,7 @@ $travelDateDisplay = $travelDate !== ''
             const label = document.createElement('span');
             const amount = document.createElement('span');
             row.className = 'booking-price-line';
-            label.textContent = addonLabels[input.value];
+            label.textContent = input.dataset.addonLabel;
             amount.textContent = numberFormat.format(Number(input.dataset.addonPrice) * travelers) + ' PHP';
             row.append(label, amount);
             addonLines.appendChild(row);

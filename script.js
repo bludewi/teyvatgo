@@ -47,7 +47,8 @@ function setFieldValidationState(inputEl, errorEl, errorMessage) {
    ABOUT US: PACKAGE CAROUSEL
    =========================== */
 
-const sampleSeatsByPackage = {
+const tripSection = document.getElementById('trips');
+const fallbackSeatsByPackage = {
   'MOND-01': 14,
   'LIYUE-02': 8,
   'INAZ-03': 6,
@@ -56,6 +57,9 @@ const sampleSeatsByPackage = {
   'NATL-06': 7,
   'SNEZ-07': 0
 };
+const sampleSeatsByPackage = tripSection
+  ? JSON.parse(tripSection.dataset.packageAvailability)
+  : fallbackSeatsByPackage;
 
 const tripCard = document.getElementById('trip-card');
 
@@ -150,7 +154,6 @@ if (tripCard) {
   let currentIndex = 0;
 
   const tripImg = document.getElementById('trip-img');
-  const tripSection = document.getElementById('trips');
   const showSeatAvailability = tripSection.dataset.customer === 'true';
   const tripHeading = document.getElementById('trip-heading');
   const tripPrice = document.getElementById('trip-price');

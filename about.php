@@ -1,4 +1,9 @@
-<?php require_once 'db.php'; ?>
+<?php
+require_once 'db.php';
+require_once __DIR__ . '/includes/booking-inventory.php';
+release_expired_pending_bookings($pdo);
+$packageAvailability = get_package_availability($pdo);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -117,6 +122,7 @@
 
     <!-- Which Trip Calls You? Section -->
     <section id="trips" class="trips-section"
+      data-package-availability="<?= htmlspecialchars(json_encode($packageAvailability), ENT_QUOTES, 'UTF-8') ?>"
       data-customer="<?= customer_is_authenticated() ? 'true' : 'false' ?>">
       <div class="trips-container">
         <h2 class="trips-title">Which Trip Calls You?</h2>
