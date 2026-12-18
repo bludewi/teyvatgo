@@ -168,7 +168,7 @@
 
               <div class="trip-actions">
                 <a href="mondstadt.php" id="trip-view-btn" class="btn-trip-view">View More</a>
-                <a href="mondstadt.php#book" id="trip-book-btn" class="btn-trip-book">Book Now</a>
+                <a href="booking-journey.php?package=MOND-01" id="trip-book-btn" class="btn-trip-book">Book Now</a>
               </div>
             </div>
           </article>

@@ -292,7 +292,7 @@
             <p>Package code: <span>INAZ-03</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=INAZ-03" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 

@@ -325,7 +325,7 @@
             <p>Package code: <span>LIYUE-02</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=LIYUE-02" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 

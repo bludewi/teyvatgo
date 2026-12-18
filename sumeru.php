@@ -288,7 +288,7 @@
             <p>Package code: <span>SUME-04</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=SUME-04" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 

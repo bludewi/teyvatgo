@@ -207,7 +207,7 @@ if (tripCard) {
 
   function updateTripBookLink(element, trip) {
     const isFull = trip.sampleAvailableSeats === 0;
-    element.href = `${trip.link}#book`;
+    element.href = `booking-journey.php?package=${encodeURIComponent(trip.packageCode)}`;
     element.classList.toggle('trip-book-unavailable', isFull);
     element.setAttribute('aria-disabled', String(isFull));
 
@@ -571,7 +571,7 @@ if (reservationSuccessModal) {
 }
 
 if (bookingModal) {
-  const openBookBtns = document.querySelectorAll('.btn-book');
+  const openBookBtns = document.querySelectorAll('.btn-book[href="#book"]');
   const cancelModalBtn = document.getElementById('cancel-booking-modal');
   const bookingForm = document.getElementById('booking-form');
   const isCustomerAuthenticated = bookingModal.dataset.authenticated === 'true';

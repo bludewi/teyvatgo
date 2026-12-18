@@ -294,7 +294,7 @@
             <p>Package code: <span>NATL-06</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=NATL-06" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 

@@ -1,0 +1,615 @@
+<?php
+require_once __DIR__ . '/includes/auth.php';
+
+$packages = [
+    'MOND-01' => [
+        'nation' => 'Mondstadt',
+        'duration' => '3 days / 2 nights',
+        'price' => 12500,
+        'image' => 'images/mondstadt-hero.webp',
+        'stops' => 'Cider Lake, Windrise, Cathedral of Mondstadt'
+    ],
+    'LIYUE-02' => [
+        'nation' => 'Liyue',
+        'duration' => '4 days / 3 nights',
+        'price' => 15000,
+        'image' => 'images/liyue-hero.jpg',
+        'stops' => 'Liyue Harbor, Mt. Aocang, Wangshu Inn'
+    ],
+    'INAZ-03' => [
+        'nation' => 'Inazuma',
+        'duration' => '4 days / 3 nights',
+        'price' => 18000,
+        'image' => 'images/hero-inazuma.webp',
+        'stops' => 'Nakurami Grand Shrine, Ritou Trading Port, Tenshukaku'
+    ],
+    'SUME-04' => [
+        'nation' => 'Sumeru',
+        'duration' => '3 days / 3 nights',
+        'price' => 14000,
+        'image' => 'images/hero-sumeru.webp',
+        'stops' => 'Sumeru City Academy, Gandharva Village, Caravan Ribat'
+    ],
+    'FONT-05' => [
+        'nation' => 'Fontaine',
+        'duration' => '5 days / 4 nights',
+        'price' => 20000,
+        'image' => 'images/hero-fontaine.webp',
+        'stops' => 'Court of Fontaine, Opera Epiclese, Lucine Fountain'
+    ],
+    'NATL-06' => [
+        'nation' => 'Natlan',
+        'duration' => '4 days / 3 nights',
+        'price' => 16500,
+        'image' => 'images/hero-natlan.webp',
+        'stops' => 'Tepecac Stadium, Children of the Echoes Canyon, People of the Springs'
+    ],
+    'SNEZ-07' => [
+        'nation' => 'Snezhnaya',
+        'duration' => '5 days / 4 nights',
+        'price' => 22000,
+        'image' => 'images/hero-snezhnaya.png',
+        'stops' => 'Zapolyarny Palace Outskirts, Frost-bound Valleys, Glacial Outposts'
+    ]
+];
+
+$packageCode = $_GET['package'] ?? 'MOND-01';
+if (!is_string($packageCode) || !isset($packages[$packageCode])) {
+    http_response_code(404);
+    exit('Package not found.');
+}
+
+$step = $_GET['step'] ?? 'trip';
+if (!in_array($step, ['trip', 'travelers', 'review'], true)) {
+    $step = 'trip';
+}
+
+$package = $packages[$packageCode];
+$price = number_format($package['price']);
+$tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book <?= htmlspecialchars($package['nation'], ENT_QUOTES, 'UTF-8') ?> | Teyvat Go</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .booking-journey {
+      min-height: calc(100vh - 4.5rem);
+      padding: 2rem clamp(1.25rem, 4vw, 3.5rem) 4rem;
+      color: #111;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .booking-journey * {
+      font-family: inherit;
+    }
+
+    .booking-steps {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 62rem;
+      margin: 0 auto 3.25rem;
+    }
+
+    .booking-step {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      flex: 0 0 auto;
+      color: #111;
+      font-size: 1.15rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .booking-step-number {
+      display: grid;
+      width: 2.4rem;
+      height: 2.4rem;
+      place-items: center;
+      border-radius: 50%;
+      background: #d7d7d7;
+      color: #fff;
+    }
+
+    .booking-step-number img {
+      width: 1.25rem;
+      height: 1.25rem;
+      filter: brightness(0) invert(1);
+    }
+
+    .booking-step.is-current .booking-step-number,
+    .booking-step.is-complete .booking-step-number {
+      background: #6791d4;
+    }
+
+    .booking-step-line {
+      height: 1px;
+      flex: 1 1 auto;
+      min-width: 2rem;
+      margin: 0 0.7rem;
+      background: #444;
+    }
+
+    .booking-layout {
+      display: grid;
+      grid-template-columns: minmax(18rem, 34rem) minmax(0, 1fr);
+      gap: clamp(2rem, 3.5vw, 3.5rem);
+      max-width: 92rem;
+      margin: 0 auto;
+    }
+
+    .booking-package-card {
+      align-self: start;
+      overflow: hidden;
+      padding: 1.2rem;
+      border: 1px solid #aaa;
+      border-radius: 1.75rem;
+      background: #fff;
+    }
+
+    .booking-package-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1.55;
+      border-radius: 1.5rem;
+      object-fit: cover;
+    }
+
+    .booking-package-card h1 {
+      margin: 1rem 0 0.8rem;
+      color: #111;
+      font-size: clamp(1.35rem, 2vw, 1.9rem);
+      font-weight: 800;
+      letter-spacing: 0.01em;
+    }
+
+    .booking-package-card p {
+      margin-top: 0.45rem;
+      color: #222;
+      font-size: 1rem;
+      line-height: 1.45;
+    }
+
+    .booking-trip-summary {
+      margin-top: 1.5rem;
+    }
+
+    .booking-trip-summary h2,
+    .booking-form-panel h2 {
+      margin: 0 0 1.3rem;
+      color: #111;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .booking-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem 2rem;
+    }
+
+    .booking-field label {
+      display: block;
+      margin-bottom: 0.5rem;
+      color: #053264;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .booking-field input {
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid #555;
+      border-radius: 0;
+      background: #fff;
+      color: #111;
+      font-size: 1rem;
+    }
+
+    .booking-field-wide {
+      grid-column: 1 / -1;
+    }
+
+    .booking-traveler-control {
+      display: inline-flex;
+      min-height: 2.75rem;
+      border: 1px solid #555;
+      align-items: center;
+    }
+
+    .booking-traveler-control button,
+    .booking-traveler-control output {
+      display: grid;
+      width: 2.6rem;
+      height: 2.65rem;
+      place-items: center;
+      border: 0;
+      background: #fff;
+      color: #111;
+      font: inherit;
+      font-size: 1.15rem;
+    }
+
+    .booking-traveler-control output {
+      width: 2.25rem;
+    }
+
+    .booking-addon-heading {
+      margin: 2rem 0 1rem;
+      color: #053264;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .booking-addons {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    .booking-addon {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
+      color: #111;
+      font-size: 0.95rem;
+      line-height: 1.4;
+    }
+
+    .booking-addon input {
+      width: 1.2rem;
+      height: 1.2rem;
+      margin-top: 0.12rem;
+      accent-color: #053264;
+      flex: 0 0 auto;
+    }
+
+    .booking-addon small {
+      display: block;
+      color: #888;
+      font-size: 0.85rem;
+    }
+
+    .booking-price-summary {
+      margin-top: 2.25rem;
+      color: #222;
+      font-size: 0.9rem;
+    }
+
+    .booking-price-line,
+    .booking-price-total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.35rem 0;
+    }
+
+    .booking-price-total {
+      margin-top: 0.35rem;
+      border-top: 1px solid #777;
+      color: #111;
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .booking-page-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 1rem;
+      margin-top: 3rem;
+    }
+
+    .booking-page-button {
+      display: inline-flex;
+      min-height: 3rem;
+      align-items: center;
+      justify-content: center;
+      padding: 0.7rem 1.5rem;
+      border: 0;
+      border-radius: 999px;
+      background: #053264;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .booking-page-button:hover {
+      background: #084487;
+    }
+
+    .booking-page-button-secondary {
+      border: 1px solid #053264;
+      background: #fff;
+      color: #053264;
+    }
+
+    .booking-traveler-list {
+      margin-top: 3rem;
+    }
+
+    .booking-traveler-list h2 {
+      margin-bottom: 1.2rem;
+      color: #111;
+      font-size: 1.15rem;
+    }
+
+    .booking-review-list {
+      margin: 0;
+    }
+
+    .booking-review-list > div {
+      padding: 1rem 0;
+      border-bottom: 1px solid #aaa;
+    }
+
+    .booking-review-list dt {
+      margin-bottom: 0.35rem;
+      font-weight: 600;
+    }
+
+    .booking-review-list dd {
+      margin: 0;
+      color: #222;
+    }
+
+    .booking-terms {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1.5rem;
+      color: #222;
+    }
+
+    .booking-terms input {
+      width: 1rem;
+      height: 1rem;
+      accent-color: #053264;
+    }
+
+    @media (max-width: 1050px) {
+      .booking-layout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .booking-package-card {
+        max-width: 38rem;
+      }
+
+      .booking-steps {
+        margin-bottom: 2rem;
+      }
+
+      .booking-step {
+        gap: 0.4rem;
+        font-size: 0.9rem;
+      }
+
+      .booking-step-number {
+        width: 2rem;
+        height: 2rem;
+      }
+
+      .booking-step-line {
+        min-width: 0.75rem;
+        margin: 0 0.4rem;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .booking-journey {
+        padding: 1.5rem 1rem 3rem;
+      }
+
+      .booking-steps {
+        margin-bottom: 1.75rem;
+      }
+
+      .booking-step {
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.72rem;
+      }
+
+      .booking-step-line {
+        align-self: flex-start;
+        margin-top: 1rem;
+      }
+
+      .booking-package-card {
+        padding: 0.8rem;
+        border-radius: 1.2rem;
+      }
+
+      .booking-package-card img {
+        border-radius: 1rem;
+      }
+
+      .booking-fields,
+      .booking-addons {
+        grid-template-columns: 1fr;
+      }
+
+      .booking-field-wide {
+        grid-column: auto;
+      }
+
+      .booking-page-actions {
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+  <?php $navbarBrandOnly = true; ?>
+  <div class="header-wrapper"><?php require __DIR__ . '/includes/navbar.php'; ?></div>
+
+  <main class="booking-journey">
+    <nav class="booking-steps" aria-label="Booking steps">
+      <?php
+      $steps = ['trip' => 'Trip', 'travelers' => 'Travelers', 'review' => 'Review'];
+      $stepIndex = array_search($step, array_keys($steps), true);
+      $position = 0;
+      foreach ($steps as $key => $label):
+          $isCurrent = $step === $key;
+          $isComplete = array_search($key, array_keys($steps), true) < $stepIndex;
+          $position++;
+      ?>
+        <div class="booking-step <?= $isCurrent ? 'is-current' : '' ?> <?= $isComplete ? 'is-complete' : '' ?>"
+          <?= $isCurrent ? 'aria-current="step"' : '' ?>>
+          <span class="booking-step-number">
+            <?php if ($isComplete): ?>
+              <img src="images/akar-icons--check.svg" alt="" aria-hidden="true">
+            <?php else: ?>
+              <?= $position ?>
+            <?php endif; ?>
+          </span>
+          <span><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></span>
+        </div>
+        <?php if ($position < count($steps)): ?><span class="booking-step-line" aria-hidden="true"></span><?php endif; ?>
+      <?php endforeach; ?>
+    </nav>
+
+    <div class="booking-layout">
+      <aside class="booking-package-card" aria-label="Selected tour package">
+        <img src="<?= htmlspecialchars($package['image'], ENT_QUOTES, 'UTF-8') ?>"
+          alt="<?= htmlspecialchars($package['nation'], ENT_QUOTES, 'UTF-8') ?> tour destination">
+        <h1><?= htmlspecialchars($packageCode . ' / ' . strtoupper($package['nation']), ENT_QUOTES, 'UTF-8') ?></h1>
+        <p>Duration: <?= htmlspecialchars($package['duration'], ENT_QUOTES, 'UTF-8') ?></p>
+        <p>Your Stops: <?= htmlspecialchars($package['stops'], ENT_QUOTES, 'UTF-8') ?></p>
+
+        <?php if ($step !== 'trip'): ?>
+          <section class="booking-trip-summary">
+            <h2>YOUR TRIP</h2>
+            <p>Travel Date<br><span>Not selected</span></p>
+            <p>Travelers<br><span>1</span></p>
+            <?php if ($step === 'review'): ?><p>Selected Add-Ons<br><span>None selected</span></p><?php endif; ?>
+          </section>
+          <div class="booking-price-total">
+            <span>Total</span><span><?= $price ?> PHP</span>
+          </div>
+        <?php endif; ?>
+      </aside>
+
+      <section class="booking-form-panel" aria-label="<?= htmlspecialchars($steps[$step], ENT_QUOTES, 'UTF-8') ?> details">
+        <?php if ($step === 'trip'): ?>
+          <div class="booking-fields">
+            <div class="booking-field">
+              <label for="travel-date">Travel Date</label>
+              <input id="travel-date" type="date" aria-label="Travel date (visual prototype)">
+            </div>
+            <div class="booking-field">
+              <label>Number of Travelers</label>
+              <div class="booking-traveler-control" aria-label="Number of travelers, currently one">
+                <button type="button" aria-label="Decrease travelers" disabled>−</button>
+                <output>1</output>
+                <button type="button" aria-label="Increase travelers">+</button>
+              </div>
+            </div>
+          </div>
+
+          <h2 class="booking-addon-heading">Optional Expedition Add-Ons</h2>
+          <div class="booking-addons">
+            <label class="booking-addon">
+              <input type="checkbox" name="addon-insurance">
+              <span>Travel Insurance<small>₱800 per traveler</small></span>
+            </label>
+            <label class="booking-addon">
+              <input type="checkbox" name="addon-meals">
+              <span>Lunch &amp; Dinner Package<small>₱2,000 per traveler</small></span>
+            </label>
+            <label class="booking-addon">
+              <input type="checkbox" name="addon-transfer">
+              <span>Premium Transfer Service<small>₱1,500 per traveler</small></span>
+            </label>
+          </div>
+
+          <div class="booking-price-summary">
+            <div class="booking-price-line"><span>Travelers</span><span>1 × <?= $price ?></span></div>
+            <div class="booking-price-line"><span>Optional add-ons</span><span>₱0</span></div>
+            <div class="booking-price-total"><span>Estimated Total</span><span><?= $price ?> PHP</span></div>
+          </div>
+          <div class="booking-page-actions">
+            <a class="booking-page-button" href="<?= htmlspecialchars($tripUrl . '&step=travelers', ENT_QUOTES, 'UTF-8') ?>">Next: Travelers &gt;</a>
+          </div>
+
+        <?php elseif ($step === 'travelers'): ?>
+          <h2>YOUR DETAILS</h2>
+          <div class="booking-fields">
+            <div class="booking-field">
+              <label for="contact-first-name">First Name</label>
+              <input id="contact-first-name" type="text" placeholder="First name">
+            </div>
+            <div class="booking-field">
+              <label for="contact-last-name">Last Name</label>
+              <input id="contact-last-name" type="text" placeholder="Last name">
+            </div>
+            <div class="booking-field">
+              <label for="contact-email">Email Address</label>
+              <input id="contact-email" type="email" placeholder="Email address">
+            </div>
+            <div class="booking-field">
+              <label for="contact-phone">Contact Number</label>
+              <input id="contact-phone" type="tel" placeholder="Contact number">
+            </div>
+            <div class="booking-field booking-field-wide">
+              <label for="contact-address">Complete Address</label>
+              <input id="contact-address" type="text" placeholder="Complete address">
+            </div>
+          </div>
+
+          <section class="booking-traveler-list">
+            <h2>Travelers</h2>
+            <div class="booking-field">
+              <label>Traveler #1 (Lead Traveler)</label>
+              <div class="booking-fields">
+                <input type="text" aria-label="Traveler 1 first name" placeholder="First Name">
+                <input type="text" aria-label="Traveler 1 last name" placeholder="Last Name">
+                <input type="tel" aria-label="Traveler 1 contact number" placeholder="Contact Number">
+              </div>
+            </div>
+          </section>
+          <div class="booking-page-actions">
+            <a class="booking-page-button booking-page-button-secondary" href="<?= htmlspecialchars($tripUrl . '&step=trip', ENT_QUOTES, 'UTF-8') ?>">&lt; Back</a>
+            <a class="booking-page-button" href="<?= htmlspecialchars($tripUrl . '&step=review', ENT_QUOTES, 'UTF-8') ?>">Next: Review &gt;</a>
+          </div>
+
+        <?php else: ?>
+          <dl class="booking-review-list">
+            <div><dt>Travel Date</dt><dd>Not selected</dd></div>
+            <div><dt>Lead Traveler</dt><dd>Traveler name</dd></div>
+            <div><dt>Number of Travelers</dt><dd>1</dd></div>
+            <div><dt>Traveler List</dt><dd>Traveler name</dd></div>
+          </dl>
+
+          <section class="booking-traveler-list">
+            <h2>Payment Summary</h2>
+            <div class="booking-price-line"><span>Package Price × 1</span><span><?= $price ?> PHP</span></div>
+            <div class="booking-price-line"><span>Optional add-ons</span><span>₱0</span></div>
+            <div class="booking-price-total"><span>Total</span><span><?= $price ?> PHP</span></div>
+          </section>
+          <label class="booking-terms">
+            <input type="checkbox" aria-label="Agree to booking terms">
+            <span>I agree to the booking terms.</span>
+          </label>
+          <div class="booking-page-actions">
+            <a class="booking-page-button booking-page-button-secondary" href="<?= htmlspecialchars($tripUrl . '&step=travelers', ENT_QUOTES, 'UTF-8') ?>">&lt; Back</a>
+            <button class="booking-page-button" type="button" disabled>Confirm Reservation</button>
+          </div>
+        <?php endif; ?>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

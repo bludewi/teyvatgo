@@ -301,7 +301,7 @@
             <p>Package code: <span>SNEZ-07</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=SNEZ-07" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 

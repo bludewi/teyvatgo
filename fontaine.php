@@ -300,7 +300,7 @@
             <p>Package code: <span>FONT-05</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=FONT-05" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 
