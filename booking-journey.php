@@ -67,6 +67,96 @@ if (!in_array($step, ['trip', 'travelers', 'review'], true)) {
 $package = $packages[$packageCode];
 $price = number_format($package['price']);
 $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
+$addonOptions = [
+    'insurance' => ['label' => 'Travel Insurance', 'price' => 800],
+    'meals' => ['label' => 'Lunch & Dinner Package', 'price' => 2000],
+    'transfer' => ['label' => 'Premium Transfer Service', 'price' => 1500]
+];
+
+$drafts = $_SESSION['booking_drafts'] ?? [];
+$draft = isset($drafts[$packageCode]) && is_array($drafts[$packageCode])
+    ? $drafts[$packageCode]
+    : [];
+$travelDate = is_string($draft['travel_date'] ?? null) ? $draft['travel_date'] : '';
+$travelers = filter_var($draft['travelers'] ?? 1, FILTER_VALIDATE_INT);
+$travelers = $travelers !== false && $travelers >= 1 && $travelers <= 20 ? $travelers : 1;
+$selectedAddOns = array_values(array_intersect(
+    is_array($draft['add_ons'] ?? null) ? $draft['add_ons'] : [],
+    array_keys($addonOptions)
+));
+$formError = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 'trip') {
+    if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+        $formError = 'Your session expired. Please reload this page and try again.';
+    } else {
+        $submittedDate = $_POST['travel_date'] ?? '';
+        $submittedTravelersInput = $_POST['travelers'] ?? null;
+        $submittedTravelers = is_string($submittedTravelersInput) || is_int($submittedTravelersInput)
+            ? filter_var($submittedTravelersInput, FILTER_VALIDATE_INT)
+            : false;
+        $submittedAddOns = $_POST['add_ons'] ?? [];
+        $hasErrors = false;
+
+        if (is_string($submittedDate)) {
+            $travelDate = trim($submittedDate);
+        } else {
+            $travelDate = '';
+        }
+
+        $date = DateTime::createFromFormat('!Y-m-d', $travelDate);
+        if (!$date || $date->format('Y-m-d') !== $travelDate || $travelDate < date('Y-m-d')) {
+            $formError = 'Choose a valid travel date today or later.';
+            $hasErrors = true;
+        }
+
+        if ($submittedTravelers === false || $submittedTravelers < 1 || $submittedTravelers > 20) {
+            $formError = 'Choose between 1 and 20 travelers.';
+            $hasErrors = true;
+        } else {
+            $travelers = $submittedTravelers;
+        }
+
+        if (!is_array($submittedAddOns)) {
+            $formError = 'One or more selected add-ons are invalid.';
+            $hasErrors = true;
+            $selectedAddOns = [];
+        } else {
+            $selectedAddOns = [];
+            foreach ($submittedAddOns as $addon) {
+                if (!is_string($addon) || !isset($addonOptions[$addon])) {
+                    $formError = 'One or more selected add-ons are invalid.';
+                    $hasErrors = true;
+                    continue;
+                }
+
+                $selectedAddOns[] = $addon;
+            }
+            $selectedAddOns = array_values(array_unique($selectedAddOns));
+        }
+
+        if (!$hasErrors) {
+            $_SESSION['booking_drafts'][$packageCode] = [
+                'travel_date' => $travelDate,
+                'travelers' => $travelers,
+                'add_ons' => $selectedAddOns
+            ];
+            header('Location: ' . $tripUrl . '&step=travelers');
+            exit;
+        }
+    }
+}
+
+$addonUnitTotal = 0;
+foreach ($selectedAddOns as $addon) {
+    $addonUnitTotal += $addonOptions[$addon]['price'];
+}
+$packageTotal = $package['price'] * $travelers;
+$addonTotal = $addonUnitTotal * $travelers;
+$estimatedTotal = $packageTotal + $addonTotal;
+$travelDateDisplay = $travelDate !== ''
+    ? date('F j, Y', strtotime($travelDate))
+    : 'Not selected';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -228,7 +318,7 @@ $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
     }
 
     .booking-traveler-control button,
-    .booking-traveler-control output {
+    .booking-traveler-control input {
       display: grid;
       width: 2.6rem;
       height: 2.65rem;
@@ -240,8 +330,18 @@ $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
       font-size: 1.15rem;
     }
 
-    .booking-traveler-control output {
+    .booking-traveler-control input {
       width: 2.25rem;
+      min-height: 0;
+      padding: 0;
+      appearance: textfield;
+      text-align: center;
+    }
+
+    .booking-traveler-control input::-webkit-inner-spin-button,
+    .booking-traveler-control input::-webkit-outer-spin-button {
+      margin: 0;
+      appearance: none;
     }
 
     .booking-addon-heading {
@@ -492,29 +592,49 @@ $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
         <?php if ($step !== 'trip'): ?>
           <section class="booking-trip-summary">
             <h2>YOUR TRIP</h2>
-            <p>Travel Date<br><span>Not selected</span></p>
-            <p>Travelers<br><span>1</span></p>
-            <?php if ($step === 'review'): ?><p>Selected Add-Ons<br><span>None selected</span></p><?php endif; ?>
+            <p>Travel Date<br><span><?= htmlspecialchars($travelDateDisplay, ENT_QUOTES, 'UTF-8') ?></span></p>
+            <p>Travelers<br><span><?= (int)$travelers ?></span></p>
+            <p>Selected Add-Ons<br><span>
+              <?= $selectedAddOns === []
+                ? 'None selected'
+                : htmlspecialchars(implode(', ', array_map(function ($addon) use ($addonOptions) {
+                    return $addonOptions[$addon]['label'];
+                }, $selectedAddOns)), ENT_QUOTES, 'UTF-8') ?>
+            </span></p>
           </section>
           <div class="booking-price-total">
-            <span>Total</span><span><?= $price ?> PHP</span>
+            <span>Total</span><span><?= number_format($estimatedTotal) ?> PHP</span>
           </div>
         <?php endif; ?>
       </aside>
 
       <section class="booking-form-panel" aria-label="<?= htmlspecialchars($steps[$step], ENT_QUOTES, 'UTF-8') ?> details">
         <?php if ($step === 'trip'): ?>
+          <form id="booking-trip-form" method="post"
+            action="<?= htmlspecialchars($tripUrl . '&step=trip', ENT_QUOTES, 'UTF-8') ?>"
+            data-base-price="<?= (int)$package['price'] ?>">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+          <?php if ($formError !== ''): ?>
+            <p role="alert" style="margin-bottom: 1rem; color: #8a1111; font-weight: 600;">
+              <?= htmlspecialchars($formError, ENT_QUOTES, 'UTF-8') ?>
+            </p>
+          <?php endif; ?>
           <div class="booking-fields">
             <div class="booking-field">
               <label for="travel-date">Travel Date</label>
-              <input id="travel-date" type="date" aria-label="Travel date (visual prototype)">
+              <input id="travel-date" name="travel_date" type="date"
+                min="<?= htmlspecialchars(date('Y-m-d'), ENT_QUOTES, 'UTF-8') ?>"
+                value="<?= htmlspecialchars($travelDate, ENT_QUOTES, 'UTF-8') ?>" required>
             </div>
             <div class="booking-field">
-              <label>Number of Travelers</label>
-              <div class="booking-traveler-control" aria-label="Number of travelers, currently one">
-                <button type="button" aria-label="Decrease travelers" disabled>−</button>
-                <output>1</output>
-                <button type="button" aria-label="Increase travelers">+</button>
+              <label for="traveler-count">Number of Travelers</label>
+              <div class="booking-traveler-control">
+                <button type="button" data-traveler-adjust="-1" aria-label="Decrease travelers"
+                  <?= $travelers <= 1 ? 'disabled' : '' ?>>−</button>
+                <input id="traveler-count" name="travelers" type="number" min="1" max="20"
+                  value="<?= (int)$travelers ?>" required>
+                <button type="button" data-traveler-adjust="1" aria-label="Increase travelers"
+                  <?= $travelers >= 20 ? 'disabled' : '' ?>>+</button>
               </div>
             </div>
           </div>
@@ -522,27 +642,42 @@ $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
           <h2 class="booking-addon-heading">Optional Expedition Add-Ons</h2>
           <div class="booking-addons">
             <label class="booking-addon">
-              <input type="checkbox" name="addon-insurance">
+              <input type="checkbox" name="add_ons[]" value="insurance" data-addon-price="800"
+                <?= in_array('insurance', $selectedAddOns, true) ? 'checked' : '' ?>>
               <span>Travel Insurance<small>₱800 per traveler</small></span>
             </label>
             <label class="booking-addon">
-              <input type="checkbox" name="addon-meals">
+              <input type="checkbox" name="add_ons[]" value="meals" data-addon-price="2000"
+                <?= in_array('meals', $selectedAddOns, true) ? 'checked' : '' ?>>
               <span>Lunch &amp; Dinner Package<small>₱2,000 per traveler</small></span>
             </label>
             <label class="booking-addon">
-              <input type="checkbox" name="addon-transfer">
+              <input type="checkbox" name="add_ons[]" value="transfer" data-addon-price="1500"
+                <?= in_array('transfer', $selectedAddOns, true) ? 'checked' : '' ?>>
               <span>Premium Transfer Service<small>₱1,500 per traveler</small></span>
             </label>
           </div>
 
-          <div class="booking-price-summary">
-            <div class="booking-price-line"><span>Travelers</span><span>1 × <?= $price ?></span></div>
-            <div class="booking-price-line"><span>Optional add-ons</span><span>₱0</span></div>
-            <div class="booking-price-total"><span>Estimated Total</span><span><?= $price ?> PHP</span></div>
+          <div class="booking-price-summary" aria-live="polite">
+            <div class="booking-price-line"><span>Package Price</span><span id="booking-base-total"><?= number_format($packageTotal) ?> PHP</span></div>
+            <div id="booking-addon-lines">
+              <?php if ($selectedAddOns === []): ?>
+                <div class="booking-price-line"><span>Optional add-ons</span><span>₱0</span></div>
+              <?php else: ?>
+                <?php foreach ($selectedAddOns as $addon): ?>
+                  <div class="booking-price-line">
+                    <span><?= htmlspecialchars($addonOptions[$addon]['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                    <span><?= number_format($addonOptions[$addon]['price'] * $travelers) ?> PHP</span>
+                  </div>
+                <?php endforeach; ?>
+              <?php endif; ?>
+            </div>
+            <div class="booking-price-total"><span>Estimated Total</span><span id="booking-estimated-total"><?= number_format($estimatedTotal) ?> PHP</span></div>
           </div>
           <div class="booking-page-actions">
-            <a class="booking-page-button" href="<?= htmlspecialchars($tripUrl . '&step=travelers', ENT_QUOTES, 'UTF-8') ?>">Next: Travelers &gt;</a>
+            <button class="booking-page-button" type="submit">Next: Travelers &gt;</button>
           </div>
+          </form>
 
         <?php elseif ($step === 'travelers'): ?>
           <h2>YOUR DETAILS</h2>
@@ -587,17 +722,31 @@ $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
 
         <?php else: ?>
           <dl class="booking-review-list">
-            <div><dt>Travel Date</dt><dd>Not selected</dd></div>
+            <div><dt>Travel Date</dt><dd><?= htmlspecialchars($travelDateDisplay, ENT_QUOTES, 'UTF-8') ?></dd></div>
             <div><dt>Lead Traveler</dt><dd>Traveler name</dd></div>
-            <div><dt>Number of Travelers</dt><dd>1</dd></div>
-            <div><dt>Traveler List</dt><dd>Traveler name</dd></div>
+            <div><dt>Number of Travelers</dt><dd><?= (int)$travelers ?></dd></div>
+            <div><dt>Selected Add-Ons</dt><dd>
+              <?= $selectedAddOns === []
+                ? 'None selected'
+                : htmlspecialchars(implode(', ', array_map(function ($addon) use ($addonOptions) {
+                    return $addonOptions[$addon]['label'];
+                }, $selectedAddOns)), ENT_QUOTES, 'UTF-8') ?>
+            </dd></div>
           </dl>
 
           <section class="booking-traveler-list">
             <h2>Payment Summary</h2>
-            <div class="booking-price-line"><span>Package Price × 1</span><span><?= $price ?> PHP</span></div>
-            <div class="booking-price-line"><span>Optional add-ons</span><span>₱0</span></div>
-            <div class="booking-price-total"><span>Total</span><span><?= $price ?> PHP</span></div>
+            <div class="booking-price-line"><span>Package Price × <?= (int)$travelers ?></span><span><?= number_format($packageTotal) ?> PHP</span></div>
+            <?php foreach ($selectedAddOns as $addon): ?>
+              <div class="booking-price-line">
+                <span><?= htmlspecialchars($addonOptions[$addon]['label'], ENT_QUOTES, 'UTF-8') ?> × <?= (int)$travelers ?></span>
+                <span><?= number_format($addonOptions[$addon]['price'] * $travelers) ?> PHP</span>
+              </div>
+            <?php endforeach; ?>
+            <?php if ($selectedAddOns === []): ?>
+              <div class="booking-price-line"><span>Optional add-ons</span><span>₱0</span></div>
+            <?php endif; ?>
+            <div class="booking-price-total"><span>Total</span><span><?= number_format($estimatedTotal) ?> PHP</span></div>
           </section>
           <label class="booking-terms">
             <input type="checkbox" aria-label="Agree to booking terms">
@@ -611,5 +760,82 @@ $tripUrl = 'booking-journey.php?package=' . rawurlencode($packageCode);
       </section>
     </div>
   </main>
+  <script>
+    (function () {
+      const form = document.getElementById('booking-trip-form');
+      if (!form) return;
+
+      const travelerInput = document.getElementById('traveler-count');
+      const basePrice = Number(form.dataset.basePrice);
+      const addonInputs = Array.from(form.querySelectorAll('[data-addon-price]'));
+      const addonLines = document.getElementById('booking-addon-lines');
+      const baseTotal = document.getElementById('booking-base-total');
+      const estimatedTotal = document.getElementById('booking-estimated-total');
+      const numberFormat = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 0 });
+      const addonLabels = {
+        insurance: 'Travel Insurance',
+        meals: 'Lunch & Dinner Package',
+        transfer: 'Premium Transfer Service'
+      };
+
+      function updateEstimate() {
+        const parsedTravelers = Number.parseInt(travelerInput.value, 10);
+        const travelers = Number.isInteger(parsedTravelers)
+          ? Math.min(20, Math.max(1, parsedTravelers))
+          : 1;
+        const selectedAddons = addonInputs.filter(function (input) {
+          return input.checked;
+        });
+        const packageTotal = basePrice * travelers;
+        const addonTotal = selectedAddons.reduce(function (total, input) {
+          return total + Number(input.dataset.addonPrice) * travelers;
+        }, 0);
+
+        baseTotal.textContent = numberFormat.format(packageTotal) + ' PHP';
+        estimatedTotal.textContent = numberFormat.format(packageTotal + addonTotal) + ' PHP';
+        addonLines.replaceChildren();
+
+        if (selectedAddons.length === 0) {
+          const row = document.createElement('div');
+          const label = document.createElement('span');
+          const amount = document.createElement('span');
+          row.className = 'booking-price-line';
+          label.textContent = 'Optional add-ons';
+          amount.textContent = '₱0';
+          row.append(label, amount);
+          addonLines.appendChild(row);
+        } else {
+          selectedAddons.forEach(function (input) {
+            const row = document.createElement('div');
+            const label = document.createElement('span');
+            const amount = document.createElement('span');
+            row.className = 'booking-price-line';
+            label.textContent = addonLabels[input.value];
+            amount.textContent = numberFormat.format(Number(input.dataset.addonPrice) * travelers) + ' PHP';
+            row.append(label, amount);
+            addonLines.appendChild(row);
+          });
+        }
+
+        form.querySelector('[data-traveler-adjust="-1"]').disabled = travelers <= 1;
+        form.querySelector('[data-traveler-adjust="1"]').disabled = travelers >= 20;
+      }
+
+      form.querySelectorAll('[data-traveler-adjust]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          const current = Number.parseInt(travelerInput.value, 10) || 1;
+          const adjustment = Number(button.dataset.travelerAdjust);
+          travelerInput.value = String(Math.min(20, Math.max(1, current + adjustment)));
+          updateEstimate();
+        });
+      });
+
+      travelerInput.addEventListener('input', updateEstimate);
+      addonInputs.forEach(function (input) {
+        input.addEventListener('change', updateEstimate);
+      });
+      updateEstimate();
+    }());
+  </script>
 </body>
 </html>
