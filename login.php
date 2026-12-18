@@ -230,7 +230,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <p class="login-register-link">Customer? <a href="login.php">Use the customer login.</a></p>
     <?php else: ?>
       <p class="login-register-link">Are you new to Teyvat Go? <a href="register.php?return_to=<?= rawurlencode($returnTo) ?>">Create an account.</a></p>
-      <p class="login-register-link">Director? <a href="director-dashboard.php">Sign in to the management portal.</a></p>
+      <p class="login-register-link">Director? <a href="login.php?role=director">Sign in to the management portal.</a></p>
     <?php endif; ?>
     </section>
   </main>

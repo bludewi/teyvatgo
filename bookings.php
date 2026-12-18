@@ -1,60 +1,167 @@
 <?php
 require_once 'db.php';
 require_once 'includes/auth.php';
+require_once __DIR__ . '/includes/booking-inventory.php';
 require_customer('bookings.php');
 $customerId = (int)$_SESSION['user_id'];
+release_expired_pending_bookings($pdo);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action     = $_POST['action'] ?? '';
-    $booking_id = (int)($_POST['booking_id'] ?? 0);
+    $action = $_POST['action'] ?? '';
+    $bookingId = filter_var($_POST['booking_id'] ?? null, FILTER_VALIDATE_INT);
 
     if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
         $_SESSION['flash'] = ['type' => 'error', 'text' => 'Your session expired. Please try again.'];
-    } elseif ($booking_id > 0) {
+    } elseif ($bookingId !== false && $bookingId > 0) {
         if ($action === 'update') {
-            $new_date      = $_POST['travel_date'] ?? '';
-            $new_travelers = (int)($_POST['travelers'] ?? 1);
+            $newDate = $_POST['travel_date'] ?? '';
+            $newTravelers = filter_var($_POST['travelers'] ?? null, FILTER_VALIDATE_INT);
+            $date = is_string($newDate) ? DateTime::createFromFormat('!Y-m-d', $newDate) : false;
+            $dateErrors = DateTime::getLastErrors();
+            $validDate = $date instanceof DateTime
+                && ($dateErrors === false || ($dateErrors['warning_count'] === 0 && $dateErrors['error_count'] === 0))
+                && $date->format('Y-m-d') === $newDate
+                && $newDate >= date('Y-m-d');
 
-            if ($new_date >= date('Y-m-d') && $new_travelers >= 1 && $new_travelers <= 20) {
-                // Look up base price for this booking's package
-                $rateStmt = $pdo->prepare("
-                    SELECT p.base_price
-                    FROM bookings b
-                    JOIN packages p ON b.package_code = p.package_code
-                    WHERE b.booking_id = :id AND b.customer_id = :customer_id
+            if (!$validDate || $newTravelers === false || $newTravelers < 1 || $newTravelers > 20) {
+                $_SESSION['flash'] = ['type' => 'error', 'text' => 'Choose today or a future date and a valid traveler count.'];
+            } else {
+                $bookingStmt = $pdo->prepare("
+                    SELECT booking_reference, booking_status, travelers, package_code
+                    FROM bookings
+                    WHERE booking_id = :booking_id AND customer_id = :customer_id
                 ");
-                $rateStmt->execute([':id' => $booking_id, ':customer_id' => $customerId]);
-                $pkg = $rateStmt->fetch();
+                $bookingStmt->execute([':booking_id' => $bookingId, ':customer_id' => $customerId]);
+                $booking = $bookingStmt->fetch();
 
-                if ($pkg) {
-                    $new_total = $pkg['base_price'] * $new_travelers;
+                if (!$booking) {
+                    $_SESSION['flash'] = ['type' => 'error', 'text' => 'That booking could not be found.'];
+                } elseif ($booking['booking_reference'] !== null) {
+                    if ($booking['booking_status'] !== 'Pending' || $newTravelers !== (int)$booking['travelers']) {
+                        $_SESSION['flash'] = ['type' => 'error', 'text' => 'Tracked reservations can only change travel date while payment is pending. Traveler counts must be changed through passenger management.'];
+                    } else {
+                        $updateStmt = $pdo->prepare("
+                            UPDATE bookings
+                            SET travel_date = :travel_date
+                            WHERE booking_id = :booking_id
+                              AND customer_id = :customer_id
+                              AND booking_status = 'Pending'
+                        ");
+                        $updateStmt->execute([
+                            ':travel_date' => $newDate,
+                            ':booking_id' => $bookingId,
+                            ':customer_id' => $customerId
+                        ]);
+                        $_SESSION['flash'] = ['type' => 'success', 'text' => 'Reservation travel date updated.'];
+                    }
+                } else {
+                    $rateStmt = $pdo->prepare('SELECT base_price FROM packages WHERE package_code = :package_code');
+                    $rateStmt->execute([':package_code' => $booking['package_code']]);
+                    $basePrice = $rateStmt->fetchColumn();
+                    if ($basePrice === false) {
+                        throw new RuntimeException('Package price is unavailable for this booking.');
+                    }
 
                     $updateStmt = $pdo->prepare("
                         UPDATE bookings
                         SET travel_date = :travel_date, travelers = :travelers, total_price = :total_price
-                        WHERE booking_id = :id AND customer_id = :customer_id
+                        WHERE booking_id = :booking_id AND customer_id = :customer_id
                     ");
                     $updateStmt->execute([
-                        ':travel_date' => $new_date,
-                        ':travelers'   => $new_travelers,
-                        ':total_price' => $new_total,
-                        ':id'          => $booking_id,
+                        ':travel_date' => $newDate,
+                        ':travelers' => $newTravelers,
+                        ':total_price' => (float)$basePrice * $newTravelers,
+                        ':booking_id' => $bookingId,
                         ':customer_id' => $customerId
                     ]);
-
-                    $_SESSION['flash'] = ['type' => 'success', 'text' => "Reservation #{$booking_id} updated successfully."];
-                } else {
-                    $_SESSION['flash'] = ['type' => 'error', 'text' => 'That booking could not be found.'];
+                    $_SESSION['flash'] = ['type' => 'success', 'text' => "Reservation #{$bookingId} updated successfully."];
                 }
-            } else {
-                $_SESSION['flash'] = ['type' => 'error', 'text' => 'Choose today or a future date and 1–20 travelers.'];
             }
         } elseif ($action === 'delete') {
-            $deleteStmt = $pdo->prepare("DELETE FROM bookings WHERE booking_id = :id AND customer_id = :customer_id");
-            $deleteStmt->execute([':id' => $booking_id, ':customer_id' => $customerId]);
-            $_SESSION['flash'] = $deleteStmt->rowCount() > 0
-                ? ['type' => 'success', 'text' => "Reservation #{$booking_id} has been cancelled."]
-                : ['type' => 'error', 'text' => 'That booking could not be found.'];
+            $candidateStmt = $pdo->prepare("
+                SELECT booking_reference, booking_status, package_code
+                FROM bookings
+                WHERE booking_id = :booking_id AND customer_id = :customer_id
+            ");
+            $candidateStmt->execute([':booking_id' => $bookingId, ':customer_id' => $customerId]);
+            $candidate = $candidateStmt->fetch();
+            if (!$candidate) {
+                $_SESSION['flash'] = ['type' => 'error', 'text' => 'That booking could not be found.'];
+            } elseif (
+                $candidate['booking_reference'] !== null
+                && !in_array($candidate['booking_status'], ['Pending', 'Confirmed'], true)
+            ) {
+                $_SESSION['flash'] = ['type' => 'error', 'text' => 'This reservation can no longer be cancelled.'];
+            } else {
+                $pdo->beginTransaction();
+                try {
+                    if ($candidate['booking_reference'] !== null) {
+                        $lockInventory = $pdo->prepare("
+                            SELECT package_code
+                            FROM package_inventory
+                            WHERE package_code = :package_code
+                            FOR UPDATE
+                        ");
+                        $lockInventory->execute([':package_code' => $candidate['package_code']]);
+                        if ($lockInventory->fetchColumn() === false) {
+                            throw new RuntimeException('Inventory is missing for this booking.');
+                        }
+                    }
+
+                    $lockBooking = $pdo->prepare("
+                        SELECT booking_reference, booking_status, package_code, travelers
+                        FROM bookings
+                        WHERE booking_id = :booking_id AND customer_id = :customer_id
+                        FOR UPDATE
+                    ");
+                    $lockBooking->execute([':booking_id' => $bookingId, ':customer_id' => $customerId]);
+                    $booking = $lockBooking->fetch();
+                    if (!$booking || (
+                        $booking['booking_reference'] !== null
+                        && !in_array($booking['booking_status'], ['Pending', 'Confirmed'], true)
+                    )) {
+                        throw new DomainException('This reservation can no longer be cancelled.');
+                    }
+
+                    if ($booking['booking_reference'] !== null) {
+                        $cancelBooking = $pdo->prepare("
+                            UPDATE bookings
+                            SET booking_status = 'Cancelled'
+                            WHERE booking_id = :booking_id
+                        ");
+                        $cancelBooking->execute([':booking_id' => $bookingId]);
+
+                        $releaseSlots = $pdo->prepare("
+                            UPDATE package_inventory
+                            SET available_slots = LEAST(total_slots, available_slots + :travelers)
+                            WHERE package_code = :package_code
+                        ");
+                        $releaseSlots->execute([
+                            ':travelers' => (int)$booking['travelers'],
+                            ':package_code' => $booking['package_code']
+                        ]);
+                        if ($releaseSlots->rowCount() !== 1) {
+                            throw new RuntimeException('Could not release package inventory for the cancelled reservation.');
+                        }
+                    } else {
+                        $pdo->prepare('DELETE FROM bookings WHERE booking_id = :booking_id')
+                            ->execute([':booking_id' => $bookingId]);
+                    }
+
+                    $pdo->commit();
+                    $_SESSION['flash'] = ['type' => 'success', 'text' => "Reservation #{$bookingId} has been cancelled."];
+                } catch (DomainException $exception) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    $_SESSION['flash'] = ['type' => 'error', 'text' => $exception->getMessage()];
+                } catch (Throwable $exception) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    throw $exception;
+                }
+            }
         } else {
             $_SESSION['flash'] = ['type' => 'error', 'text' => 'Invalid booking action.'];
         }
@@ -79,7 +186,14 @@ $today = date('Y-m-d');
 $bookingCounts = ['upcoming' => 0, 'past' => 0, 'cancelled' => 0];
 
 foreach ($reservations as &$reservation) {
-    $reservation['booking_status'] = $reservation['travel_date'] >= $today ? 'upcoming' : 'past';
+    $reservation['actual_booking_status'] = $reservation['booking_status'];
+    if ($reservation['booking_reference'] !== null) {
+        $reservation['booking_status'] = in_array($reservation['booking_status'], ['Cancelled', 'Expired'], true)
+            ? 'cancelled'
+            : ($reservation['travel_date'] >= $today ? 'upcoming' : 'past');
+    } else {
+        $reservation['booking_status'] = $reservation['travel_date'] >= $today ? 'upcoming' : 'past';
+    }
     $bookingCounts[$reservation['booking_status']]++;
 }
 unset($reservation);
@@ -153,9 +267,14 @@ unset($_SESSION['flash']);
               <circle cx="24" cy="24" r="21.5" stroke="currentColor" stroke-width="2" />
               <path d="m14 24 7 7 14-15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <h2 id="reservation-success-heading">RESERVATION CONFIRMED!</h2>
+            <h2 id="reservation-success-heading">RESERVATION RECEIVED</h2>
           </div>
-          <p id="reservation-success-message">Your booking is saved in My Bookings, where you can review or update it.</p>
+          <p id="reservation-success-message">Your reservation is pending payment. Review the invoice and payment deadline below.</p>
+          <?php if (!empty($flash['booking_reference'])): ?>
+            <p><strong>Booking Reference:</strong> <?= htmlspecialchars($flash['booking_reference'], ENT_QUOTES, 'UTF-8') ?></p>
+            <p><strong>Invoice Reference:</strong> <?= htmlspecialchars($flash['invoice_reference'], ENT_QUOTES, 'UTF-8') ?></p>
+            <p><strong>Payment Deadline:</strong> <?= htmlspecialchars($flash['payment_deadline'], ENT_QUOTES, 'UTF-8') ?></p>
+          <?php endif; ?>
           <div class="reservation-success-actions">
             <button type="button" class="reservation-success-close">Close</button>
           </div>
@@ -185,12 +304,21 @@ unset($_SESSION['flash']);
             <?= htmlspecialchars($row['package_code'] . ' — ' . $row['nation_name'], ENT_QUOTES, 'UTF-8') ?>
           </h2>
 
+          <?php if ($row['booking_reference'] !== null): ?>
+            <p><strong>Booking Reference:</strong> <?= htmlspecialchars($row['booking_reference'], ENT_QUOTES, 'UTF-8') ?></p>
+            <p><strong>Invoice Reference:</strong> <?= htmlspecialchars($row['invoice_reference'], ENT_QUOTES, 'UTF-8') ?></p>
+            <p><strong>Reservation Status:</strong> <?= htmlspecialchars($row['actual_booking_status'], ENT_QUOTES, 'UTF-8') ?></p>
+            <?php if ($row['payment_deadline'] && $row['actual_booking_status'] === 'Pending'): ?>
+              <p><strong>Payment Deadline:</strong> <?= htmlspecialchars(date('M j, Y g:i A', strtotime($row['payment_deadline'])), ENT_QUOTES, 'UTF-8') ?></p>
+            <?php endif; ?>
+          <?php endif; ?>
+
           <p><strong>Lead Traveler:</strong> <?= htmlspecialchars($row['first_name'] . ' ' . $row['last_name'], ENT_QUOTES, 'UTF-8') ?></p>
           <p><strong>Email:</strong> <?= htmlspecialchars($row['email'], ENT_QUOTES, 'UTF-8') ?> | <strong>Phone:</strong> <?= htmlspecialchars($row['phone'], ENT_QUOTES, 'UTF-8') ?></p>
           <p><strong>Duration:</strong> <?= htmlspecialchars($row['duration'], ENT_QUOTES, 'UTF-8') ?></p>
           <p style="margin-bottom: 1rem;"><strong>Total Price:</strong> <?= htmlspecialchars(number_format((float)$row['total_price'], 2), ENT_QUOTES, 'UTF-8') ?> PHP</p>
 
-          <!-- Self-Submitting POST Form to Update Reservation -->
+          <?php if ($row['booking_reference'] === null || $row['actual_booking_status'] === 'Pending'): ?>
           <form action="bookings.php" method="POST" style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 0.85rem;">
             <input type="hidden" name="action" value="update">
             <input type="hidden" name="booking_id" value="<?= (int)$row['booking_id'] ?>">
@@ -206,14 +334,19 @@ unset($_SESSION['flash']);
             <div>
               <label style="display: block; font-weight: 700; font-size: 0.85rem;">Travelers</label>
               <input type="number" name="travelers" min="1" max="20"
-                value="<?= (int)$row['travelers'] ?>" required
+                value="<?= (int)$row['travelers'] ?>" <?= $row['booking_reference'] !== null ? 'readonly' : '' ?> required
                 style="padding: 0.55rem; width: 5.5rem; border: 1px solid #cbd5e1; border-radius: 0.4rem;">
             </div>
 
             <button type="submit" class="btn-trip-view" style="border: none; cursor: pointer;">Update Booking</button>
           </form>
+          <?php endif; ?>
 
           <!-- Self-Submitting POST Form to Cancel/Delete Reservation -->
+          <?php if (
+              $row['booking_reference'] === null ||
+              in_array($row['actual_booking_status'], ['Pending', 'Confirmed'], true)
+          ): ?>
           <form action="bookings.php" method="POST">
             <input type="hidden" name="action" value="delete">
             <input type="hidden" name="booking_id" value="<?= (int)$row['booking_id'] ?>">
@@ -222,6 +355,7 @@ unset($_SESSION['flash']);
               Cancel Reservation
             </button>
           </form>
+          <?php endif; ?>
         </article>
         <?php endforeach; ?>
       </div>

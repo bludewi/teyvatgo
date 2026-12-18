@@ -1,83 +1,153 @@
 <?php
-require_once 'db.php';
-require_once 'includes/auth.php';
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/booking-inventory.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: mondstadt.php');
-    exit;
-}
-
-$package_code = trim($_POST['package_code'] ?? '');
-require_customer(booking_return_to($package_code));
-
-if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
-    $_SESSION['flash'] = ['type' => 'error', 'text' => 'Your session expired. Please try the booking again.'];
-    header('Location: ' . booking_return_to($package_code));
-    exit;
-}
-
-$first_name   = trim($_POST['first_name'] ?? '');
-$last_name    = trim($_POST['last_name'] ?? '');
-$email        = trim($_POST['email'] ?? '');
-$phone        = trim($_POST['phone'] ?? '');
-$travel_date  = $_POST['travel_date'] ?? '';
-$travelers    = (int)($_POST['travelers'] ?? 1);
-$agree_terms  = isset($_POST['agree_terms']);
-
-// Server-side validation
-if (
-    !preg_match("/^[A-Za-zÀ-ÿ\s'-]{2,}$/", $first_name) ||
-    !preg_match("/^[A-Za-zÀ-ÿ\s'-]{2,}$/", $last_name) ||
-    !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-    !preg_match("/^09\d{8,9}$/", $phone) ||
-    $travel_date < date('Y-m-d') ||
-    $travelers < 1 || $travelers > 20 ||
-    !$agree_terms
-) {
-    $_SESSION['flash'] = ['type' => 'error', 'text' => 'Invalid booking details. Please check all required fields.'];
-    header('Location: ' . booking_return_to($package_code));
-    exit;
-}
-
-// Fetch official package price using a prepared statement
-$pkgStmt = $pdo->prepare("SELECT nation_name, base_price FROM packages WHERE package_code = :code");
-$pkgStmt->execute([':code' => $package_code]);
-$package = $pkgStmt->fetch();
-
-if (!$package) {
-    $_SESSION['flash'] = ['type' => 'error', 'text' => 'Selected travel package does not exist.'];
     header('Location: about.php#trips');
     exit;
 }
 
-$total_price = $package['base_price'] * $travelers;
+$packageCode = $_POST['package_code'] ?? '';
+$packageCode = is_string($packageCode) ? strtoupper(trim($packageCode)) : '';
+require_customer(booking_return_to($packageCode));
 
-// Insert booking using a prepared statement
-$stmt = $pdo->prepare("
-    INSERT INTO bookings (customer_id, package_code, first_name, last_name, email, phone, travel_date, travelers, total_price)
-    VALUES (:customer_id, :package_code, :first_name, :last_name, :email, :phone, :travel_date, :travelers, :total_price)
-");
+release_expired_pending_bookings($pdo);
 
-$stmt->execute([
-    ':customer_id' => (int)$_SESSION['user_id'],
-    ':package_code' => $package_code,
-    ':first_name'   => $first_name,
-    ':last_name'    => $last_name,
-    ':email'        => $email,
-    ':phone'        => $phone,
-    ':travel_date'  => $travel_date,
-    ':travelers'    => $travelers,
-    ':total_price'  => $total_price
-]);
+$firstName = $_POST['first_name'] ?? '';
+$lastName = $_POST['last_name'] ?? '';
+$email = $_POST['email'] ?? '';
+$phone = $_POST['phone'] ?? '';
+$travelDate = $_POST['travel_date'] ?? '';
+$travelers = filter_var($_POST['travelers'] ?? null, FILTER_VALIDATE_INT);
+$date = is_string($travelDate) ? DateTime::createFromFormat('!Y-m-d', $travelDate) : false;
+$dateErrors = DateTime::getLastErrors();
+$validDate = $date instanceof DateTime
+    && ($dateErrors === false || ($dateErrors['warning_count'] === 0 && $dateErrors['error_count'] === 0))
+    && $date->format('Y-m-d') === $travelDate
+    && $travelDate >= date('Y-m-d');
 
-$newBookingId = (int)$pdo->lastInsertId();
+if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+    $_SESSION['flash'] = ['type' => 'error', 'text' => 'Your session expired. Please try again.'];
+} elseif (
+    !preg_match('/^[A-Z0-9-]{2,20}$/', $packageCode)
+    || !is_string($firstName) || preg_match("/^[\\p{L}\\p{M}][\\p{L}\\p{M}\\s'-]{0,99}$/u", trim($firstName)) !== 1
+    || !is_string($lastName) || preg_match("/^[\\p{L}\\p{M}][\\p{L}\\p{M}\\s'-]{0,99}$/u", trim($lastName)) !== 1
+    || !is_string($email) || !filter_var(trim($email), FILTER_VALIDATE_EMAIL) || mb_strlen(trim($email)) > 150
+    || !is_string($phone) || preg_match('/^[0-9+()\\-\\s]{7,20}$/', trim($phone)) !== 1
+    || !$validDate
+    || $travelers === false || $travelers < 1 || $travelers > 20
+    || ($_POST['agree_terms'] ?? null) !== 'on'
+) {
+    $_SESSION['flash'] = ['type' => 'error', 'text' => 'Check the booking details and accept the booking terms before submitting.'];
+} else {
+    $pdo->beginTransaction();
+    try {
+        $inventoryStatement = $pdo->prepare("
+            SELECT available_slots
+            FROM package_inventory
+            WHERE package_code = :package_code
+            FOR UPDATE
+        ");
+        $inventoryStatement->execute([':package_code' => $packageCode]);
+        $availableSlots = $inventoryStatement->fetchColumn();
 
-$_SESSION['flash'] = [
-    'type' => 'success',
-    'text' => "Reservation #{$newBookingId} confirmed for {$first_name} {$last_name} ({$package['nation_name']}) on {$travel_date}!",
-    'reservation_created' => true
-];
+        $packageStatement = $pdo->prepare("
+            SELECT base_price, is_active
+            FROM packages
+            WHERE package_code = :package_code
+            FOR UPDATE
+        ");
+        $packageStatement->execute([':package_code' => $packageCode]);
+        $package = $packageStatement->fetch();
+
+        if ($availableSlots === false || !$package || (int)$package['is_active'] !== 1) {
+            $pdo->rollBack();
+            $_SESSION['flash'] = ['type' => 'error', 'text' => 'This package is not currently available for booking.'];
+        } elseif ((int)$availableSlots < $travelers) {
+            $pdo->rollBack();
+            $_SESSION['flash'] = ['type' => 'error', 'text' => 'There are not enough available slots for the selected number of travelers.'];
+        } else {
+            $bookingReference = 'TG-' . strtoupper(bin2hex(random_bytes(5)));
+            $invoiceReference = 'INV-' . strtoupper(bin2hex(random_bytes(5)));
+            $totalPrice = (float)$package['base_price'] * $travelers;
+
+            $insertBooking = $pdo->prepare("
+                INSERT INTO bookings (
+                    booking_reference, invoice_reference, booking_status, payment_status,
+                    payment_deadline, customer_id, package_code, first_name, last_name,
+                    email, phone, travel_date, travelers, total_price
+                ) VALUES (
+                    :booking_reference, :invoice_reference, 'Pending', 'Pending',
+                    DATE_ADD(NOW(), INTERVAL 24 HOUR), :customer_id, :package_code,
+                    :first_name, :last_name, :email, :phone, :travel_date, :travelers, :total_price
+                )
+            ");
+            $insertBooking->execute([
+                ':booking_reference' => $bookingReference,
+                ':invoice_reference' => $invoiceReference,
+                ':customer_id' => (int)$_SESSION['user_id'],
+                ':package_code' => $packageCode,
+                ':first_name' => trim($firstName),
+                ':last_name' => trim($lastName),
+                ':email' => trim($email),
+                ':phone' => trim($phone),
+                ':travel_date' => $travelDate,
+                ':travelers' => $travelers,
+                ':total_price' => $totalPrice
+            ]);
+            $bookingId = (int)$pdo->lastInsertId();
+
+            $insertPassenger = $pdo->prepare("
+                INSERT INTO booking_passengers (
+                    booking_id, passenger_number, first_name, last_name, phone, is_lead
+                ) VALUES (:booking_id, 1, :first_name, :last_name, :phone, 1)
+            ");
+            $insertPassenger->execute([
+                ':booking_id' => $bookingId,
+                ':first_name' => trim($firstName),
+                ':last_name' => trim($lastName),
+                ':phone' => trim($phone)
+            ]);
+
+            $deadlineStatement = $pdo->prepare('SELECT payment_deadline FROM bookings WHERE booking_id = :booking_id');
+            $deadlineStatement->execute([':booking_id' => $bookingId]);
+            $paymentDeadline = $deadlineStatement->fetchColumn();
+            if ($paymentDeadline === false) {
+                throw new RuntimeException('Could not read the payment deadline for the new reservation.');
+            }
+
+            $reserveSlots = $pdo->prepare("
+                UPDATE package_inventory
+                SET available_slots = available_slots - :travelers
+                WHERE package_code = :package_code AND available_slots >= :minimum_slots
+            ");
+            $reserveSlots->execute([
+                ':travelers' => $travelers,
+                ':package_code' => $packageCode,
+                ':minimum_slots' => $travelers
+            ]);
+            if ($reserveSlots->rowCount() !== 1) {
+                throw new RuntimeException('Could not reserve the selected package slots.');
+            }
+
+            $pdo->commit();
+            $_SESSION['flash'] = [
+                'type' => 'success',
+                'reservation_created' => true,
+                'booking_reference' => $bookingReference,
+                'invoice_reference' => $invoiceReference,
+                'payment_deadline' => $paymentDeadline,
+                'text' => 'Your reservation has been submitted and is pending payment.'
+            ];
+        }
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
+}
 
 header('Location: bookings.php');
 exit;
-?>

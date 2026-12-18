@@ -19,7 +19,11 @@ $brandOnly = !empty($navbarBrandOnly);
 
   <?php if (!$brandOnly): ?>
   <nav class="nav-links">
-    <?php if (!director_is_authenticated()): ?>
+    <?php if (director_is_authenticated()): ?>
+      <a href="director-dashboard.php">OVERVIEW &amp; BOOKINGS</a>
+      <a href="director-packages.php">PACKAGES &amp; SLOTS</a>
+      <a href="director-passengers.php">PASSENGERS</a>
+    <?php else: ?>
     <details class="destination-menu">
       <summary>DESTINATIONS</summary>
       <div class="destination-dropdown">
