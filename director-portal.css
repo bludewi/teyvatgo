@@ -94,7 +94,8 @@
   font-weight: 700;
 }
 
-.director-field input,
+/* Exclude checkboxes so they stay minimalist and normal-sized */
+.director-field input:not([type="checkbox"]),
 .director-field select {
   width: 100%;
   min-height: 2.7rem;
@@ -106,26 +107,58 @@
   font: inherit;
 }
 
-.director-field input:focus-visible,
+.director-field input:not([type="checkbox"]):focus-visible,
 .director-field select:focus-visible {
   outline: 2px solid #6791d4;
   outline-offset: 2px;
 }
 
+/* Minimalist checkbox styling (Create Package & Table) */
+.director-field input[type="checkbox"],
+.director-table input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  min-height: unset;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 0.25rem;
+  accent-color: #053264;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Keep checkbox and its label neatly side by side in forms */
+.director-field label:has(input[type="checkbox"]),
+.director-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.7rem;
+  margin-bottom: 0;
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .director-button {
   display: inline-flex;
-  min-height: 2.7rem;
+  min-height: 2.5rem;
   align-items: center;
   justify-content: center;
-  padding: 0.6rem 1rem;
+  padding: 0.55rem 1rem;
   border: 1px solid #053264;
   border-radius: 0.45rem;
   background: #053264;
   color: #fff;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
+  transition: background-color 0.2s ease;
 }
 
 .director-button:hover {
@@ -163,14 +196,14 @@
 
 .director-table th,
 .director-table td {
-  padding: 0.8rem 0.7rem;
+  padding: 0.8rem 0.65rem;
   border-bottom: 1px solid #e2e8f0;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .director-table th {
   color: #475569;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
   white-space: nowrap;
@@ -183,21 +216,38 @@
 
 .director-table form {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.45rem;
   align-items: center;
+  margin: 0;
 }
 
+/* Keep table text/number inputs compact and clean */
 .director-table select,
-.director-table input {
-  min-height: 2.35rem;
-  max-width: 11rem;
-  padding: 0.4rem 0.55rem;
+.director-table input:not([type="checkbox"]) {
+  min-height: 2.3rem;
+  width: 100%;
+  max-width: 10.5rem;
+  padding: 0.35rem 0.55rem;
   border: 1px solid #cbd5e1;
   border-radius: 0.4rem;
   background: #fff;
   color: #111827;
   font: inherit;
+}
+
+/* Keep Save & Delete buttons sitting right beside each other in ACTIONS */
+.director-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.director-actions .director-button {
+  min-height: 2.25rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8rem;
 }
 
 .director-status {
@@ -236,7 +286,9 @@
 }
 
 .director-inline {
-  display: inline;
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
 }
 
 .director-empty {

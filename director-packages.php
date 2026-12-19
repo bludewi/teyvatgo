@@ -236,7 +236,12 @@ $packages = $pdo->query("
         <div class="director-field"><label for="new-price">Base Price (PHP)</label><input id="new-price" name="base_price" type="number" min="0.01" step="0.01" required></div>
         <div class="director-field"><label for="new-total-slots">Total Slots</label><input id="new-total-slots" name="total_slots" type="number" min="1" max="65535" required></div>
         <div class="director-field"><label for="new-available-slots">Available Slots</label><input id="new-available-slots" name="available_slots" type="number" min="0" max="65535" required></div>
-        <div class="director-field"><label><input type="checkbox" name="is_active" value="1" checked> Active package</label></div>
+        <div class="director-field">
+          <label class="director-checkbox-label">
+            <input type="checkbox" name="is_active" value="1" checked>
+            <span>Active package</span>
+          </label>
+        </div>
         <button class="director-button" type="submit">Create Package</button>
       </form>
     </section>
@@ -245,33 +250,65 @@ $packages = $pdo->query("
       <h2 id="package-inventory-title">Package Inventory</h2>
       <div class="director-table-wrap">
         <table class="director-table">
-          <thead><tr><th>Code</th><th>Nation</th><th>Duration</th><th>Price</th><th>Capacity</th><th>Available</th><th>Active</th><th>Actions</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Nation</th>
+              <th>Duration</th>
+              <th>Price</th>
+              <th>Capacity</th>
+              <th>Available</th>
+              <th>Active</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
           <tbody>
             <?php foreach ($packages as $package): ?>
+              <?php
+                $code = htmlspecialchars($package['package_code'], ENT_QUOTES, 'UTF-8');
+                $formId = 'update-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $package['package_code']);
+              ?>
               <tr>
-                <td><?= htmlspecialchars($package['package_code'], ENT_QUOTES, 'UTF-8') ?></td>
-                <td colspan="6">
-                  <form class="director-form-grid" method="post" style="grid-template-columns: repeat(6, minmax(7rem, 1fr));">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="action" value="update">
-                    <input type="hidden" name="package_code" value="<?= htmlspecialchars($package['package_code'], ENT_QUOTES, 'UTF-8') ?>">
-                    <div class="director-field"><label>Nation</label><input name="nation_name" maxlength="50" value="<?= htmlspecialchars($package['nation_name'], ENT_QUOTES, 'UTF-8') ?>" required></div>
-                    <div class="director-field"><label>Duration</label><input name="duration" maxlength="50" value="<?= htmlspecialchars($package['duration'], ENT_QUOTES, 'UTF-8') ?>" required></div>
-                    <div class="director-field"><label>Base Price</label><input name="base_price" type="number" min="0.01" step="0.01" value="<?= htmlspecialchars((string)$package['base_price'], ENT_QUOTES, 'UTF-8') ?>" required></div>
-                    <div class="director-field"><label>Total Slots</label><input name="total_slots" type="number" min="1" max="65535" value="<?= (int)$package['total_slots'] ?>" required></div>
-                    <div class="director-field"><label>Available Slots</label><input name="available_slots" type="number" min="0" max="65535" value="<?= (int)$package['available_slots'] ?>" required></div>
-                    <div class="director-field"><label><input type="checkbox" name="is_active" value="1" <?= (int)$package['is_active'] === 1 ? 'checked' : '' ?>> Active</label></div>
-                    <button class="director-button" type="submit">Save</button>
-                  </form>
-                  <small><?= (int)$package['booking_count'] ?> booking records</small>
+                <td>
+                  <strong><?= $code ?></strong>
+                  <div style="font-size: 0.74rem; color: #64748b; margin-top: 0.2rem;"><?= (int)$package['booking_count'] ?> booking records</div>
                 </td>
                 <td>
-                  <form method="post" onsubmit="return confirm('Delete this package and its slot records?')">
+                  <input form="<?= $formId ?>" name="nation_name" maxlength="50" value="<?= htmlspecialchars($package['nation_name'], ENT_QUOTES, 'UTF-8') ?>" required>
+                </td>
+                <td>
+                  <input form="<?= $formId ?>" name="duration" maxlength="50" value="<?= htmlspecialchars($package['duration'], ENT_QUOTES, 'UTF-8') ?>" required>
+                </td>
+                <td>
+                  <input form="<?= $formId ?>" name="base_price" type="number" min="0.01" step="0.01" value="<?= htmlspecialchars((string)$package['base_price'], ENT_QUOTES, 'UTF-8') ?>" required>
+                </td>
+                <td>
+                  <input form="<?= $formId ?>" name="total_slots" type="number" min="1" max="65535" value="<?= (int)$package['total_slots'] ?>" required>
+                </td>
+                <td>
+                  <input form="<?= $formId ?>" name="available_slots" type="number" min="0" max="65535" value="<?= (int)$package['available_slots'] ?>" required>
+                </td>
+                <td>
+                  <label class="director-checkbox-label" style="min-height: unset;">
+                    <input form="<?= $formId ?>" type="checkbox" name="is_active" value="1" <?= (int)$package['is_active'] === 1 ? 'checked' : '' ?>>
+                    <span>Active</span>
+                  </label>
+                </td>
+                <td>
+                  <form id="<?= $formId ?>" method="post" style="display: none;">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="action" value="delete">
-                    <input type="hidden" name="package_code" value="<?= htmlspecialchars($package['package_code'], ENT_QUOTES, 'UTF-8') ?>">
-                    <button class="director-button director-button-danger" type="submit">Delete</button>
+                    <input type="hidden" name="action" value="update">
+                    <input type="hidden" name="package_code" value="<?= $code ?>">
                   </form>
+                  <div class="director-actions">
+                    <button form="<?= $formId ?>" class="director-button" type="submit">Save</button>
+                    <form method="post" onsubmit="return confirm('Delete this package and its slot records?')">
+                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+                      <input type="hidden" name="action" value="delete">
+                      <input type="hidden" name="package_code" value="<?= $code ?>">
+                      <button class="director-button director-button-danger" type="submit">Delete</button>
+                    </form>
+                  </div>
                 </td>
               </tr>
             <?php endforeach; ?>
