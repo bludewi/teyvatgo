@@ -68,8 +68,17 @@ if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
             $pdo->rollBack();
             $_SESSION['flash'] = ['type' => 'error', 'text' => 'There are not enough available slots for the selected number of travelers.'];
         } else {
-            $bookingReference = 'TG-' . strtoupper(bin2hex(random_bytes(5)));
-            $invoiceReference = 'INV-' . strtoupper(bin2hex(random_bytes(5)));
+            // 1. Booking Reference: short 6-char code without confusing 0/O/1/I/L
+              // 1. Booking Reference: short 6-char code without confusing 0/O/1/I/L
+                $chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+                $code = '';
+                for ($i = 0; $i < 6; $i++) {
+                    $code .= $chars[random_int(0, strlen($chars) - 1)];
+                }
+                $bookingReference = 'TG-' . $code;
+
+                // 2. Temporary placeholder invoice reference before we know the auto-increment booking_id
+                $tempInvoice = 'TMP-' . strtoupper(bin2hex(random_bytes(4)));
             $totalPrice = (float)$package['base_price'] * $travelers;
 
             $insertBooking = $pdo->prepare("
@@ -98,6 +107,9 @@ if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
             ]);
             $bookingId = (int)$pdo->lastInsertId();
 
+            $invoiceReference = 'INV-' . date('Y') . '-' . str_pad((string)$bookingId, 4, '0', STR_PAD_LEFT);
+            $pdo->prepare('UPDATE bookings SET invoice_reference = :inv WHERE booking_id = :id')
+                ->execute([':inv' => $invoiceReference, ':id' => $bookingId]);
             $insertPassenger = $pdo->prepare("
                 INSERT INTO booking_passengers (
                     booking_id, passenger_number, first_name, last_name, phone, is_lead

@@ -212,8 +212,15 @@ $statusClass = [
         <table class="director-table">
           <thead>
             <tr>
-              <th>Reference</th><th>Customer</th><th>Package</th><th>Travel Date</th>
-              <th>Passengers</th><th>Total</th><th>Status</th><th>Payment Deadline</th><th>Action</th>
+              <th>Reference</th>
+              <th>Customer</th>
+              <th>Package</th>
+              <th>Travel Date</th>
+              <th>Passengers</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Payment Deadline</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody>
@@ -224,11 +231,11 @@ $statusClass = [
                 <tr>
                   <td>
                     <strong><?= htmlspecialchars($booking['booking_reference'] ?: 'BK-' . $booking['booking_id'], ENT_QUOTES, 'UTF-8') ?></strong><br>
-                    <small>Invoice: <?= htmlspecialchars($booking['invoice_reference'], ENT_QUOTES, 'UTF-8') ?></small>
+                    <small style="color: #64748b;">Invoice: <?= htmlspecialchars($booking['invoice_reference'] ?: '—', ENT_QUOTES, 'UTF-8') ?></small>
                   </td>
                   <td>
                     <?= htmlspecialchars($booking['first_name'] . ' ' . $booking['last_name'], ENT_QUOTES, 'UTF-8') ?><br>
-                    <small><?= htmlspecialchars($booking['email'], ENT_QUOTES, 'UTF-8') ?></small>
+                    <small style="color: #64748b;"><?= htmlspecialchars($booking['email'], ENT_QUOTES, 'UTF-8') ?></small>
                   </td>
                   <td><?= htmlspecialchars($booking['package_code'] . ' · ' . $booking['nation_name'], ENT_QUOTES, 'UTF-8') ?></td>
                   <td><?= htmlspecialchars(date('M j, Y', strtotime($booking['travel_date'])), ENT_QUOTES, 'UTF-8') ?></td>
