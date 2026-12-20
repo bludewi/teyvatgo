@@ -58,12 +58,12 @@ $addonStatement = $pdo->prepare("
     ORDER BY a.display_order, a.addon_code
 ");
 $addonStatement->execute([':booking_id' => (int)$booking['booking_id']]);
+$addons = $addonStatement->fetchAll();
 $addonTotal = 0.0;
 foreach ($addons as $addon) {
     $addonTotal += (float)$addon['line_total'];
 }
 $packageSubtotal = max(0.0, (float)$booking['total_price'] - $addonTotal);
-$addons = $addonStatement->fetchAll();
 
 $deadline = $booking['payment_deadline'] !== null
     ? date('F j, Y \a\t g:i A', strtotime($booking['payment_deadline']))
@@ -256,7 +256,7 @@ $introMessage = $isPending
       <section class="confirmation-subsection">
         <h2>Passenger Records</h2>
         <ul class="confirmation-list">
-          <?= number_format($packageSubtotal, 2) ?> PHP
+          <?php foreach ($passengers as $passenger): ?>
             <li>
               Traveler #<?= (int)$passenger['traveler_number'] ?>:
               <?= htmlspecialchars($passenger['first_name'] . ' ' . $passenger['last_name'], ENT_QUOTES, 'UTF-8') ?>

@@ -1,177 +1,271 @@
 <?php
-require_once 'db.php';
-require_once 'includes/auth.php';
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/booking-inventory.php';
+
 require_customer('bookings.php');
-$customerId = (int)$_SESSION['user_id'];
 release_expired_pending_bookings($pdo);
 
+$customerId = (int)$_SESSION['user_id'];
+$minTravelDate = date('Y-m-d', strtotime('+3 days'));
+$flashSuccess = '';
+$flashError = '';
+
+/* ===========================
+   HANDLE UPDATE / CANCEL POST
+   =========================== */
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
-    $bookingId = filter_var($_POST['booking_id'] ?? null, FILTER_VALIDATE_INT);
-
     if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
-        $_SESSION['flash'] = ['type' => 'error', 'text' => 'Your session expired. Please try again.'];
-    } elseif ($bookingId !== false && $bookingId > 0) {
-        if ($action === 'update') {
-            $newDate = $_POST['travel_date'] ?? '';
-            $newTravelers = filter_var($_POST['travelers'] ?? null, FILTER_VALIDATE_INT);
-            $date = is_string($newDate) ? DateTime::createFromFormat('!Y-m-d', $newDate) : false;
-            $dateErrors = DateTime::getLastErrors();
-            $validDate = $date instanceof DateTime
-                && ($dateErrors === false || ($dateErrors['warning_count'] === 0 && $dateErrors['error_count'] === 0))
-                && $date->format('Y-m-d') === $newDate
-                && $newDate >= date('Y-m-d');
+        $flashError = 'Your session expired. Please reload this page and try again.';
+    } else {
+        $action = $_POST['action'] ?? '';
+        $bookingId = filter_var($_POST['booking_id'] ?? null, FILTER_VALIDATE_INT);
 
-            if (!$validDate || $newTravelers === false || $newTravelers < 1 || $newTravelers > 20) {
-                $_SESSION['flash'] = ['type' => 'error', 'text' => 'Choose today or a future date and a valid traveler count.'];
-            } else {
-                $bookingStmt = $pdo->prepare("
-                    SELECT booking_reference, booking_status, travelers, package_code
-                    FROM bookings
-                    WHERE booking_id = :booking_id AND customer_id = :customer_id
-                ");
-                $bookingStmt->execute([':booking_id' => $bookingId, ':customer_id' => $customerId]);
-                $booking = $bookingStmt->fetch();
-
-                if (!$booking) {
-                    $_SESSION['flash'] = ['type' => 'error', 'text' => 'That booking could not be found.'];
-                } elseif ($booking['booking_reference'] !== null) {
-                    if ($booking['booking_status'] !== 'Pending' || $newTravelers !== (int)$booking['travelers']) {
-                        $_SESSION['flash'] = ['type' => 'error', 'text' => 'Tracked reservations can only change travel date while payment is pending. Traveler counts must be changed through passenger management.'];
-                    } else {
-                        $updateStmt = $pdo->prepare("
-                            UPDATE bookings
-                            SET travel_date = :travel_date
-                            WHERE booking_id = :booking_id
-                              AND customer_id = :customer_id
-                              AND booking_status = 'Pending'
-                        ");
-                        $updateStmt->execute([
-                            ':travel_date' => $newDate,
-                            ':booking_id' => $bookingId,
-                            ':customer_id' => $customerId
-                        ]);
-                        $_SESSION['flash'] = ['type' => 'success', 'text' => 'Reservation travel date updated.'];
-                    }
-                } else {
-                    $rateStmt = $pdo->prepare('SELECT base_price FROM packages WHERE package_code = :package_code');
-                    $rateStmt->execute([':package_code' => $booking['package_code']]);
-                    $basePrice = $rateStmt->fetchColumn();
-                    if ($basePrice === false) {
-                        throw new RuntimeException('Package price is unavailable for this booking.');
-                    }
-
-                    $updateStmt = $pdo->prepare("
-                        UPDATE bookings
-                        SET travel_date = :travel_date, travelers = :travelers, total_price = :total_price
-                        WHERE booking_id = :booking_id AND customer_id = :customer_id
-                    ");
-                    $updateStmt->execute([
-                        ':travel_date' => $newDate,
-                        ':travelers' => $newTravelers,
-                        ':total_price' => (float)$basePrice * $newTravelers,
-                        ':booking_id' => $bookingId,
-                        ':customer_id' => $customerId
-                    ]);
-                    $_SESSION['flash'] = ['type' => 'success', 'text' => "Reservation #{$bookingId} updated successfully."];
-                }
-            }
-        } elseif ($action === 'delete') {
-            $candidateStmt = $pdo->prepare("
-                SELECT booking_reference, booking_status, package_code
+        if ($bookingId === false || $bookingId < 1) {
+            $flashError = 'Invalid booking selected.';
+        } else {
+            // Verify booking belongs to logged-in customer
+            $checkStmt = $pdo->prepare("
+                SELECT booking_id, booking_reference, package_code, booking_status, travelers
                 FROM bookings
                 WHERE booking_id = :booking_id AND customer_id = :customer_id
             ");
-            $candidateStmt->execute([':booking_id' => $bookingId, ':customer_id' => $customerId]);
-            $candidate = $candidateStmt->fetch();
-            if (!$candidate) {
-                $_SESSION['flash'] = ['type' => 'error', 'text' => 'That booking could not be found.'];
-            } elseif (
-                $candidate['booking_reference'] !== null
-                && !in_array($candidate['booking_status'], ['Pending', 'Confirmed'], true)
-            ) {
-                $_SESSION['flash'] = ['type' => 'error', 'text' => 'This reservation can no longer be cancelled.'];
-            } else {
+            $checkStmt->execute([
+                ':booking_id' => $bookingId,
+                ':customer_id' => $customerId
+            ]);
+            $existing = $checkStmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$existing) {
+                $flashError = 'Booking not found.';
+            } elseif ($existing['booking_status'] !== 'Pending') {
+                $flashError = 'Only pending reservations can be modified or cancelled.';
+            } elseif ($action === 'cancel') {
                 $pdo->beginTransaction();
                 try {
-                    if ($candidate['booking_reference'] !== null) {
-                        $lockInventory = $pdo->prepare("
-                            SELECT package_code
-                            FROM package_inventory
-                            WHERE package_code = :package_code
-                            FOR UPDATE
-                        ");
-                        $lockInventory->execute([':package_code' => $candidate['package_code']]);
-                        if ($lockInventory->fetchColumn() === false) {
-                            throw new RuntimeException('Inventory is missing for this booking.');
-                        }
-                    }
-
-                    $lockBooking = $pdo->prepare("
-                        SELECT booking_reference, booking_status, package_code, travelers
-                        FROM bookings
-                        WHERE booking_id = :booking_id AND customer_id = :customer_id
-                        FOR UPDATE
+                    $cancelStmt = $pdo->prepare("
+                        UPDATE bookings
+                        SET booking_status = 'Cancelled'
+                        WHERE booking_id = :booking_id
+                          AND customer_id = :customer_id
+                          AND booking_status = 'Pending'
                     ");
-                    $lockBooking->execute([':booking_id' => $bookingId, ':customer_id' => $customerId]);
-                    $booking = $lockBooking->fetch();
-                    if (!$booking || (
-                        $booking['booking_reference'] !== null
-                        && !in_array($booking['booking_status'], ['Pending', 'Confirmed'], true)
-                    )) {
-                        throw new DomainException('This reservation can no longer be cancelled.');
-                    }
+                    $cancelStmt->execute([
+                        ':booking_id' => $bookingId,
+                        ':customer_id' => $customerId
+                    ]);
 
-                    if ($booking['booking_reference'] !== null) {
-                        $cancelBooking = $pdo->prepare("
-                            UPDATE bookings
-                            SET booking_status = 'Cancelled'
-                            WHERE booking_id = :booking_id
-                        ");
-                        $cancelBooking->execute([':booking_id' => $bookingId]);
-
-                        $releaseSlots = $pdo->prepare("
+                    if ($cancelStmt->rowCount() === 1) {
+                        $returnSlotsStmt = $pdo->prepare("
                             UPDATE package_inventory
                             SET available_slots = LEAST(total_slots, available_slots + :travelers)
                             WHERE package_code = :package_code
                         ");
-                        $releaseSlots->execute([
-                            ':travelers' => (int)$booking['travelers'],
-                            ':package_code' => $booking['package_code']
+                        $returnSlotsStmt->execute([
+                            ':travelers' => (int)$existing['travelers'],
+                            ':package_code' => $existing['package_code']
                         ]);
-                        if ($releaseSlots->rowCount() !== 1) {
-                            throw new RuntimeException('Could not release package inventory for the cancelled reservation.');
-                        }
-                    } else {
-                        $pdo->prepare('DELETE FROM bookings WHERE booking_id = :booking_id')
-                            ->execute([':booking_id' => $bookingId]);
                     }
 
                     $pdo->commit();
-                    $_SESSION['flash'] = ['type' => 'success', 'text' => "Reservation #{$bookingId} has been cancelled."];
-                } catch (DomainException $exception) {
+                    $flashSuccess = 'Reservation cancelled and slots have been released.';
+                } catch (Throwable $e) {
                     if ($pdo->inTransaction()) {
                         $pdo->rollBack();
                     }
-                    $_SESSION['flash'] = ['type' => 'error', 'text' => $exception->getMessage()];
-                } catch (Throwable $exception) {
-                    if ($pdo->inTransaction()) {
-                        $pdo->rollBack();
+                    $flashError = 'Could not cancel this reservation. Please try again.';
+                }
+            } elseif ($action === 'update') {
+                $newDate = trim((string)($_POST['travel_date'] ?? ''));
+                $dateObj = DateTime::createFromFormat('!Y-m-d', $newDate);
+
+                if (!$dateObj || $dateObj->format('Y-m-d') !== $newDate || $newDate < $minTravelDate) {
+                    $flashError = 'Travel date must be at least 3 days in advance (on or after ' . date('F j, Y', strtotime($minTravelDate)) . ').';
+                } else {
+                    $submittedPassengers = $_POST['passengers'] ?? [];
+                    $passengerErrors = [];
+                    $cleanPassengers = [];
+
+                    if (is_array($submittedPassengers)) {
+                        foreach ($submittedPassengers as $pData) {
+                            if (!is_array($pData)) {
+                                continue;
+                            }
+                            $first = trim((string)($pData['first_name'] ?? ''));
+                            $last  = trim((string)($pData['last_name'] ?? ''));
+                            $phone = trim((string)($pData['phone'] ?? ''));
+
+                            if ($first === '' && $last === '' && $phone === '') {
+                                continue;
+                            }
+
+                            $validFirst = preg_match("/^[A-Za-zÀ-ÿ\\s'-]{2,100}$/", $first) === 1;
+                            $validLast  = preg_match("/^[A-Za-zÀ-ÿ\\s'-]{2,100}$/", $last) === 1;
+                            $validPhone = preg_match('/^09\\d{8,9}$/', $phone) === 1;
+
+                            if (!$validFirst || !$validLast || !$validPhone) {
+                                $passengerErrors[] = 'Check name and Philippine mobile number (09...) for every traveler.';
+                                break;
+                            }
+
+                            $cleanPassengers[] = [
+                                'first_name' => $first,
+                                'last_name'  => $last,
+                                'phone'      => $phone
+                            ];
+                        }
                     }
-                    throw $exception;
+
+                    $newTravelers = count($cleanPassengers);
+                    if ($newTravelers < 1 || $newTravelers > 20) {
+                        $passengerErrors[] = 'At least 1 traveler (up to 20) is required.';
+                    }
+
+                    if ($passengerErrors !== []) {
+                        $flashError = implode(' ', $passengerErrors);
+                    } else {
+                        $pdo->beginTransaction();
+                        try {
+                            $lockInv = $pdo->prepare("
+                                SELECT total_slots, available_slots
+                                FROM package_inventory
+                                WHERE package_code = :package_code
+                                FOR UPDATE
+                            ");
+                            $lockInv->execute([':package_code' => $existing['package_code']]);
+                            $inv = $lockInv->fetch(PDO::FETCH_ASSOC);
+                            if (!$inv) {
+                                throw new RuntimeException('Package inventory is unavailable.');
+                            }
+
+                            $oldTravelers = (int)$existing['travelers'];
+                            $delta = $newTravelers - $oldTravelers;
+
+                            if ($delta > 0) {
+                                if ((int)$inv['available_slots'] < $delta) {
+                                    throw new DomainException('Not enough remaining slots to add ' . $delta . ' traveler(s).');
+                                }
+                                $pdo->prepare("
+                                    UPDATE package_inventory
+                                    SET available_slots = available_slots - :delta
+                                    WHERE package_code = :package_code
+                                ")->execute([
+                                    ':delta' => $delta,
+                                    ':package_code' => $existing['package_code']
+                                ]);
+                            } elseif ($delta < 0) {
+                                $release = abs($delta);
+                                $pdo->prepare("
+                                    UPDATE package_inventory
+                                    SET available_slots = LEAST(total_slots, available_slots + :release)
+                                    WHERE package_code = :package_code
+                                ")->execute([
+                                    ':release' => $release,
+                                    ':package_code' => $existing['package_code']
+                                ]);
+                            }
+
+                            // Recalculate total price from base_price + booking_addons
+                            $rateStmt = $pdo->prepare('SELECT base_price FROM packages WHERE package_code = :package_code');
+                            $rateStmt->execute([':package_code' => $existing['package_code']]);
+                            $basePrice = (float)$rateStmt->fetchColumn();
+
+                            $addonStmt = $pdo->prepare('SELECT addon_code, unit_price FROM booking_addons WHERE booking_id = :booking_id');
+                            $addonStmt->execute([':booking_id' => $bookingId]);
+                            $addons = $addonStmt->fetchAll(PDO::FETCH_ASSOC);
+
+                            $addonUnitSum = 0.0;
+                            foreach ($addons as $addon) {
+                                $addonUnitSum += (float)$addon['unit_price'];
+                            }
+                            $newTotalPrice = ($basePrice + $addonUnitSum) * $newTravelers;
+
+                            if ($addons !== []) {
+                                $updAddon = $pdo->prepare('UPDATE booking_addons SET quantity = :qty WHERE booking_id = :booking_id AND addon_code = :code');
+                                foreach ($addons as $addon) {
+                                    $updAddon->execute([
+                                        ':qty' => $newTravelers,
+                                        ':booking_id' => $bookingId,
+                                        ':code' => $addon['addon_code']
+                                    ]);
+                                }
+                            }
+
+                            // Replace passenger manifest rows in clean 1..N order
+                            $pdo->prepare('DELETE FROM booking_passengers WHERE booking_id = :booking_id')
+                                ->execute([':booking_id' => $bookingId]);
+
+                            $insPax = $pdo->prepare("
+                                INSERT INTO booking_passengers (booking_id, passenger_number, first_name, last_name, phone, is_lead)
+                                VALUES (:booking_id, :num, :first_name, :last_name, :phone, :is_lead)
+                            ");
+                            foreach ($cleanPassengers as $i => $p) {
+                                $insPax->execute([
+                                    ':booking_id' => $bookingId,
+                                    ':num' => $i + 1,
+                                    ':first_name' => $p['first_name'],
+                                    ':last_name'  => $p['last_name'],
+                                    ':phone'      => $p['phone'],
+                                    ':is_lead'    => $i === 0 ? 1 : 0
+                                ]);
+                            }
+
+                            // Sync Lead Traveler, travel_date, travelers, and total_price to bookings
+                            $lead = $cleanPassengers[0];
+                            $pdo->prepare("
+                                UPDATE bookings
+                                SET travel_date = :travel_date,
+                                    travelers = :travelers,
+                                    total_price = :total_price,
+                                    first_name = :first_name,
+                                    last_name = :last_name,
+                                    phone = :phone
+                                WHERE booking_id = :booking_id
+                                  AND customer_id = :customer_id
+                                  AND booking_status = 'Pending'
+                            ")->execute([
+                                ':travel_date' => $newDate,
+                                ':travelers'   => $newTravelers,
+                                ':total_price' => $newTotalPrice,
+                                ':first_name'  => $lead['first_name'],
+                                ':last_name'   => $lead['last_name'],
+                                ':phone'       => $lead['phone'],
+                                ':booking_id'  => $bookingId,
+                                ':customer_id' => $customerId
+                            ]);
+
+                            $pdo->commit();
+                            $flashSuccess = 'Booking and passenger manifest updated successfully.';
+                        } catch (DomainException $e) {
+                            if ($pdo->inTransaction()) {
+                                $pdo->rollBack();
+                            }
+                            $flashError = $e->getMessage();
+                        } catch (Throwable $e) {
+                            if ($pdo->inTransaction()) {
+                                $pdo->rollBack();
+                            }
+                            $flashError = 'Could not update booking details. Please try again.';
+                        }
+                    }
                 }
             }
-        } else {
-            $_SESSION['flash'] = ['type' => 'error', 'text' => 'Invalid booking action.'];
         }
-    } else {
-        $_SESSION['flash'] = ['type' => 'error', 'text' => 'Invalid booking request.'];
     }
-
-    header('Location: bookings.php');
-    exit;
 }
+
+/* ===========================
+   SEARCH & FETCH BOOKINGS
+   =========================== */
+$packageMeta = [
+    'MOND-01' => ['nation' => 'Mondstadt', 'duration' => '3 days / 2 nights'],
+    'LIYUE-02' => ['nation' => 'Liyue', 'duration' => '4 days / 3 nights'],
+    'INAZ-03' => ['nation' => 'Inazuma', 'duration' => '4 days / 3 nights'],
+    'SUME-04' => ['nation' => 'Sumeru', 'duration' => '3 days / 3 nights'],
+    'FONT-05' => ['nation' => 'Fontaine', 'duration' => '5 days / 4 nights'],
+    'NATL-06' => ['nation' => 'Natlan', 'duration' => '4 days / 3 nights'],
+    'SNEZ-07' => ['nation' => 'Snezhnaya', 'duration' => '5 days / 4 nights']
+];
 
 $rawSearch = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $searchQuery = mb_substr(preg_replace('/[\x00-\x1F\x7F]/', '', $rawSearch), 0, 60);
@@ -180,93 +274,76 @@ $isSearching = $searchQuery !== '';
 if ($isSearching) {
     $escapedLike = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $searchQuery);
     $likePattern = '%' . $escapedLike . '%';
-    $fetchStmt = $pdo->prepare("
-    SELECT b.*,
-           p.nation_name,
-           p.duration,
-           p.base_price,
-           GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), b.payment_deadline)) AS seconds_remaining
-    FROM bookings b
-    JOIN packages p ON b.package_code = p.package_code
-    WHERE b.customer_id = :customer_id
-    ORDER BY b.created_at DESC
-");
-    $fetchStmt->execute([
+    $bookingsStmt = $pdo->prepare("
+        SELECT b.*,
+               p.nation_name,
+               p.duration,
+               GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), b.payment_deadline)) AS seconds_remaining
+        FROM bookings b
+        JOIN packages p ON b.package_code = p.package_code
+        WHERE b.customer_id = :customer_id
+          AND (
+               b.booking_reference LIKE :q1 ESCAPE '\\\\'
+            OR b.invoice_reference LIKE :q2 ESCAPE '\\\\'
+            OR b.package_code LIKE :q3 ESCAPE '\\\\'
+            OR p.nation_name LIKE :q4 ESCAPE '\\\\'
+            OR CONCAT(b.first_name, ' ', b.last_name) LIKE :q5 ESCAPE '\\\\'
+            OR b.email LIKE :q6 ESCAPE '\\\\'
+            OR EXISTS (
+                SELECT 1
+                FROM booking_passengers bp
+                WHERE bp.booking_id = b.booking_id
+                  AND (
+                       CONCAT(bp.first_name, ' ', bp.last_name) LIKE :q7 ESCAPE '\\\\'
+                    OR bp.phone LIKE :q8 ESCAPE '\\\\'
+                  )
+            )
+          )
+        ORDER BY b.created_at DESC, b.booking_id DESC
+    ");
+    $bookingsStmt->execute([
         ':customer_id' => $customerId,
         ':q1' => $likePattern,
         ':q2' => $likePattern,
         ':q3' => $likePattern,
         ':q4' => $likePattern,
         ':q5' => $likePattern,
-        ':q6' => $likePattern
+        ':q6' => $likePattern,
+        ':q7' => $likePattern,
+        ':q8' => $likePattern
     ]);
 } else {
-    $fetchStmt = $pdo->prepare("
-        SELECT
-            b.*,
-            p.nation_name,
-            p.duration,
-            p.base_price,
-            GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), b.payment_deadline)) AS seconds_remaining
+    $bookingsStmt = $pdo->prepare("
+        SELECT b.*,
+               p.nation_name,
+               p.duration,
+               GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), b.payment_deadline)) AS seconds_remaining
         FROM bookings b
         JOIN packages p ON b.package_code = p.package_code
         WHERE b.customer_id = :customer_id
-        ORDER BY b.created_at DESC
+        ORDER BY b.created_at DESC, b.booking_id DESC
     ");
-    $fetchStmt->execute([':customer_id' => $customerId]);
+    $bookingsStmt->execute([':customer_id' => $customerId]);
 }
 
-$reservations = $fetchStmt->fetchAll();
+$bookings = $bookingsStmt->fetchAll(PDO::FETCH_ASSOC);
+
+$passengersStmt = $pdo->prepare("
+    SELECT passenger_number, first_name, last_name, phone, is_lead
+    FROM booking_passengers
+    WHERE booking_id = :booking_id
+    ORDER BY passenger_number ASC
+");
+
+$addonsStmt = $pdo->prepare("
+    SELECT a.addon_name, ba.quantity, (ba.unit_price * ba.quantity) AS line_total
+    FROM booking_addons ba
+    JOIN addons a ON a.addon_code = ba.addon_code
+    WHERE ba.booking_id = :booking_id
+    ORDER BY a.display_order, a.addon_code
+");
+
 $today = date('Y-m-d');
-$bookingCounts = ['upcoming' => 0, 'past' => 0, 'cancelled' => 0];
-
-foreach ($reservations as &$reservation) {
-    $reservation['actual_booking_status'] = $reservation['booking_status'];
-    if ($reservation['booking_reference'] !== null) {
-        $reservation['booking_status'] = in_array($reservation['booking_status'], ['Cancelled', 'Expired'], true)
-            ? 'cancelled'
-            : ($reservation['travel_date'] >= $today ? 'upcoming' : 'past');
-    } else {
-        $reservation['booking_status'] = $reservation['travel_date'] >= $today ? 'upcoming' : 'past';
-    }
-    $bookingCounts[$reservation['booking_status']]++;
-}
-unset($reservation);
-
-// Batch-fetch passengers and add-ons (avoids N+1 queries)
-$passengersByBooking = [];
-$addonsByBooking = [];
-$bookingIds = array_map('intval', array_column($reservations, 'booking_id'));
-
-if ($bookingIds !== []) {
-    $placeholders = implode(',', array_fill(0, count($bookingIds), '?'));
-
-    $paxStmt = $pdo->prepare("
-        SELECT booking_id, passenger_number, first_name, last_name, phone, is_lead
-        FROM booking_passengers
-        WHERE booking_id IN ($placeholders)
-        ORDER BY booking_id, passenger_number
-    ");
-    $paxStmt->execute($bookingIds);
-    foreach ($paxStmt->fetchAll() as $pax) {
-        $passengersByBooking[(int)$pax['booking_id']][] = $pax;
-    }
-
-    $addonStmt = $pdo->prepare("
-        SELECT ba.booking_id, a.addon_name, ba.quantity, ba.unit_price * ba.quantity AS line_total
-        FROM booking_addons ba
-        JOIN addons a ON a.addon_code = ba.addon_code
-        WHERE ba.booking_id IN ($placeholders)
-        ORDER BY ba.booking_id, a.display_order, a.addon_code
-    ");
-    $addonStmt->execute($bookingIds);
-    foreach ($addonStmt->fetchAll() as $addon) {
-        $addonsByBooking[(int)$addon['booking_id']][] = $addon;
-    }
-}
-
-$flash = $_SESSION['flash'] ?? null;
-unset($_SESSION['flash']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -276,304 +353,770 @@ unset($_SESSION['flash']);
   <title>My Bookings | Teyvat Go</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Inter:wght@500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
+  <style>
+    .bookings-page {
+      max-width: 1050px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 4rem;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .bookings-page h1 {
+      margin: 0 0 1rem;
+      color: #053264;
+      font-size: 2rem;
+      font-weight: 800;
+    }
+
+    .booking-search-form {
+      display: flex;
+      gap: 0.65rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .booking-search-form input[type="search"] {
+      flex: 1 1 280px;
+      min-height: 2.6rem;
+      padding: 0.5rem 0.9rem;
+      border: 1px solid #b8c4d4;
+      border-radius: 999px;
+      background: #fff;
+      font-size: 0.92rem;
+    }
+
+    .booking-search-form button {
+      min-height: 2.6rem;
+      padding: 0.5rem 1.35rem;
+      border: 0;
+      border-radius: 999px;
+      background: #053264;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .booking-search-clear {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.6rem;
+      padding: 0.5rem 1.15rem;
+      border: 1px solid #b8c4d4;
+      border-radius: 999px;
+      background: #fff;
+      color: #053264;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .booking-search-status {
+      margin: 0 0 1.25rem;
+      color: #4b5563;
+      font-size: 0.9rem;
+    }
+
+    .bookings-flash {
+      margin: 1rem 0 1.25rem;
+      padding: 0.85rem 1.15rem;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .bookings-flash.is-success {
+      background: #e6f4ea;
+      color: #137333;
+      border: 1px solid #b7e1c4;
+    }
+
+    .bookings-flash.is-error {
+      background: #fce8e6;
+      color: #c5221f;
+      border: 1px solid #f5c2bf;
+    }
+
+    .booking-filters {
+      display: flex;
+      gap: 0.65rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .booking-filter-btn {
+      padding: 0.45rem 1.15rem;
+      border: 0;
+      border-radius: 999px;
+      background: #e2e6ec;
+      color: #1f2937;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .booking-filter-btn.active {
+      background: #b8f2a6;
+      color: #111;
+    }
+
+    /* Override global .booking-card flex rule from style.css */
+    .bookings-page .booking-card {
+      display: block !important;
+      width: 100%;
+      margin-bottom: 1.5rem;
+      padding: 1.75rem;
+      border: 1px solid #d7e0ec;
+      border-radius: 16px;
+      background: #ffffff;
+      box-shadow: 0 6px 20px rgba(5, 50, 100, 0.06);
+    }
+
+    .bookings-page .booking-card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 1.15rem;
+      border-bottom: 1px solid #e6ecf3;
+    }
+
+    .bookings-page .booking-card-title {
+      margin: 0;
+      color: #053264;
+      font-size: 1.35rem;
+      font-weight: 800;
+    }
+
+    .bookings-page .booking-card-refs {
+      margin: 0.35rem 0 0;
+      color: #526277;
+      font-size: 0.88rem;
+    }
+
+    .bookings-page .booking-header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.45rem;
+    }
+
+    .bookings-page .booking-status-badge {
+      padding: 0.35rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .bookings-page .booking-status-badge.status-pending {
+      background: #fff4d6;
+      color: #8a5a00;
+    }
+
+    .bookings-page .booking-status-badge.status-confirmed {
+      background: #e6f4ea;
+      color: #137333;
+    }
+
+    .bookings-page .booking-status-badge.status-cancelled,
+    .bookings-page .booking-status-badge.status-expired {
+      background: #fce8e6;
+      color: #c5221f;
+    }
+
+    .bookings-page .countdown-pill {
+      display: inline-block;
+      margin-top: 0.3rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      background: #fff4d6;
+      color: #8a5a00;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .bookings-page .booking-invoice-link {
+      color: #053264;
+      font-size: 0.84rem;
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    .bookings-page .booking-card-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.9fr 0.95fr 0.9fr 1.6fr;
+      gap: 1rem 1.25rem;
+      padding: 1.25rem 0;
+      border-bottom: 1px solid #e6ecf3;
+    }
+
+    .bookings-page .booking-meta-label {
+      display: block;
+      margin-bottom: 0.2rem;
+      color: #6b7a8c;
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .bookings-page .booking-meta-value {
+      color: #111827;
+      font-size: 0.94rem;
+      font-weight: 600;
+    }
+
+    .bookings-page .booking-price {
+      color: #053264;
+      font-weight: 800;
+    }
+
+    .bookings-page .booking-addons-row {
+      padding: 0.9rem 0;
+      border-bottom: 1px solid #e6ecf3;
+    }
+
+    .bookings-page .booking-addons-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0.4rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .bookings-page .booking-addons-list li {
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      background: #eef4fb;
+      color: #053264;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .bookings-page .booking-edit-row {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      align-items: end;
+      gap: 1.5rem;
+      margin-top: 1.25rem;
+    }
+
+    .bookings-page .booking-input-group label {
+      display: block;
+      margin-bottom: 0.4rem;
+      color: #053264;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .bookings-page .booking-input-group input[type="date"] {
+      width: 100%;
+      min-height: 2.5rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid #b8c4d4;
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    .bookings-page .booking-traveler-readonly {
+      display: flex;
+      align-items: center;
+      min-height: 2.5rem;
+      padding: 0.4rem 0;
+      color: #111827;
+      font-size: 1rem;
+    }
+
+    .bookings-page .booking-manifest {
+      margin-top: 1.5rem;
+      padding: 1.15rem 1.25rem;
+      border-radius: 12px;
+      background: #f5f8fc;
+    }
+
+    .bookings-page .booking-manifest-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .bookings-page .booking-manifest-title {
+      margin: 0;
+      color: #053264;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .bookings-page .btn-add-passenger {
+      padding: 0.35rem 0.9rem;
+      border: 1px solid #053264;
+      border-radius: 999px;
+      background: #fff;
+      color: #053264;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .bookings-page .booking-manifest-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .bookings-page .booking-passenger-row {
+      display: grid;
+      grid-template-columns: 78px 1fr 1fr 1fr 82px;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .bookings-page .passenger-badge {
+      color: #053264;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .bookings-page .booking-passenger-row input {
+      width: 100%;
+      min-height: 2.4rem;
+      padding: 0.4rem 0.75rem;
+      border: 1px solid #c6d2e1;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 0.92rem;
+    }
+
+    .bookings-page .booking-passenger-row input:disabled {
+      background: #eef2f6;
+      color: #4b5563;
+    }
+
+    .bookings-page .btn-remove-passenger {
+      padding: 0.4rem 0.75rem;
+      border: 1px solid #e5b3ae;
+      border-radius: 8px;
+      background: #fff;
+      color: #b42318;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .bookings-page .booking-card-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-top: 1.5rem;
+      padding-top: 1.15rem;
+      border-top: 1px solid #e6ecf3;
+    }
+
+    .bookings-page .btn-booking-cancel,
+    .bookings-page .btn-booking-update {
+      min-height: 2.6rem;
+      padding: 0.55rem 1.35rem;
+      border: 0;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s ease;
+    }
+
+    .bookings-page .btn-booking-cancel {
+      background: #fff;
+      color: #b42318;
+      border: 1px solid #e5b3ae;
+    }
+
+    .bookings-page .btn-booking-update {
+      background: #053264;
+      color: #fff;
+    }
+
+    .bookings-page .btn-booking-cancel:hover,
+    .bookings-page .btn-booking-update:hover {
+      opacity: 0.88;
+    }
+
+    .bookings-page .booking-empty {
+      padding: 2rem;
+      border-radius: 14px;
+      background: #f5f8fc;
+      color: #4b5563;
+      text-align: center;
+      font-weight: 500;
+    }
+
+    @media (max-width: 900px) {
+      .bookings-page .booking-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 768px) {
+      .bookings-page .booking-edit-row,
+      .bookings-page .booking-passenger-row {
+        grid-template-columns: 1fr;
+      }
+
+      .bookings-page .booking-card-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+      }
+
+      .bookings-page .booking-header-right {
+        align-items: flex-start;
+      }
+    }
+  </style>
 </head>
 <body>
-  <div class="header-wrapper">
-    <header class="navbar">
-      <a href="mondstadt.php" class="logo">
-        <svg class="brand-icon" viewBox="0 0 44 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="forward-icon" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#83aae8" />
-              <stop offset="100%" stop-color="#0d3b73" />
-            </linearGradient>
-          </defs>
-          <path d="M2 4.5C2 2.6 4.1 1.5 5.7 2.5L22.5 13C24 13.9 24 16.1 22.5 17L5.7 27.5C4.1 28.5 2 27.4 2 25.5V4.5Z" fill="url(#forward-icon)" />
-          <path d="M18 4.5C18 2.6 20.1 1.5 21.7 2.5L38.5 13C40 13.9 40 16.1 38.5 17L21.7 27.5C20.1 28.5 18 27.4 18 25.5V4.5Z" fill="url(#forward-icon)" />
-        </svg>
-        <span class="brand-text">teyvat<span class="brand-highlight">go</span></span>
-      </a>
-
-      <nav class="nav-links">
-        <details class="destination-menu">
-          <summary>DESTINATIONS</summary>
-          <div class="destination-dropdown">
-            <a href="mondstadt.php">MONDSTADT</a>
-            <a href="liyue.php">LIYUE</a>
-            <a href="inazuma.php">INAZUMA</a>
-            <a href="sumeru.php">SUMERU</a>
-            <a href="fontaine.php">FONTAINE</a>
-            <a href="natlan.php">NATLAN</a>
-            <a href="snezhnaya.php">SNEZHNAYA</a>
-          </div>
-        </details>
-        <a href="about.php">ABOUT US</a>
-        <a href="about.php#contact">CONTACT</a>
-        <?php require 'includes/customer-nav-links.php'; ?>
-      </nav>
-    </header>
-  </div>
+  <div class="header-wrapper"><?php require __DIR__ . '/includes/navbar.php'; ?></div>
 
   <main class="bookings-page">
-    <div class="bookings-content">
-      <h1 class="bookings-title">My Bookings</h1>
+    <h1>My Bookings</h1>
 
-      <form class="booking-search-form" action="bookings.php" method="GET" role="search" aria-label="Look up a booking">
-        <input type="search" name="q" maxlength="60"
-          placeholder="Search Booking Ref (TGV-...), Invoice (INV-...), package, or traveler..."
-          value="<?= htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8') ?>">
-        <button type="submit">Search</button>
-        <?php if ($isSearching): ?>
-          <a class="booking-search-clear" href="bookings.php">Clear</a>
-        <?php endif; ?>
-      </form>
-
+    <form class="booking-search-form" action="bookings.php" method="GET" role="search" aria-label="Look up a booking">
+      <input type="search" name="q" maxlength="60"
+        placeholder="Search Booking Ref (TGV-...), Invoice (INV-...), package, or traveler..."
+        value="<?= htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8') ?>">
+      <button type="submit">Search</button>
       <?php if ($isSearching): ?>
-        <p class="booking-search-status" role="status">
-          Showing <?= count($reservations) ?> matching booking<?= count($reservations) === 1 ? '' : 's' ?>
-          for &ldquo;<?= htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8') ?>&rdquo; across all statuses.
-        </p>
-      <?php else: ?>
-        <div class="booking-status-filters" role="group" aria-label="Filter bookings by status">
-          <button type="button" class="booking-status-filter active" aria-pressed="true" data-booking-filter="upcoming">Upcoming</button>
-          <button type="button" class="booking-status-filter" aria-pressed="false" data-booking-filter="past">Past</button>
-          <button type="button" class="booking-status-filter" aria-pressed="false" data-booking-filter="cancelled">Cancelled</button>
-        </div>
+        <a class="booking-search-clear" href="bookings.php">Clear</a>
       <?php endif; ?>
+    </form>
 
-      <!-- Session Flash Notification Banner (XSS-Sanitized) -->
-      <?php if ($flash && !empty($flash['reservation_created'])): ?>
-        <div class="reservation-success-modal" role="dialog" aria-modal="true" aria-labelledby="reservation-success-heading" aria-describedby="reservation-success-message">
-          <div class="reservation-success-content">
-            <div class="reservation-success-heading">
-              <svg class="reservation-success-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-                <circle cx="24" cy="24" r="21.5" stroke="currentColor" stroke-width="2" />
-                <path d="m14 24 7 7 14-15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <h2 id="reservation-success-heading">RESERVATION RECEIVED</h2>
-            </div>
-            <p id="reservation-success-message">Your reservation is pending payment. Review the invoice and payment deadline below.</p>
-            <?php if (!empty($flash['booking_reference'])): ?>
-              <p><strong>Booking Reference:</strong> <?= htmlspecialchars($flash['booking_reference'], ENT_QUOTES, 'UTF-8') ?></p>
-              <p><strong>Invoice Reference:</strong> <?= htmlspecialchars($flash['invoice_reference'], ENT_QUOTES, 'UTF-8') ?></p>
-              <p><strong>Payment Deadline:</strong> <?= htmlspecialchars($flash['payment_deadline'], ENT_QUOTES, 'UTF-8') ?></p>
+    <?php if ($flashSuccess !== ''): ?>
+      <div class="bookings-flash is-success" role="status">
+        <?= htmlspecialchars($flashSuccess, ENT_QUOTES, 'UTF-8') ?>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($flashError !== ''): ?>
+      <div class="bookings-flash is-error" role="alert">
+        <?= htmlspecialchars($flashError, ENT_QUOTES, 'UTF-8') ?>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($isSearching): ?>
+      <p class="booking-search-status" role="status">
+        Showing <?= count($bookings) ?> matching booking<?= count($bookings) === 1 ? '' : 's' ?>
+        for &ldquo;<?= htmlspecialchars($searchQuery, ENT_QUOTES, 'UTF-8') ?>&rdquo; across all statuses.
+      </p>
+    <?php else: ?>
+      <div class="booking-filters" role="group" aria-label="Filter bookings by status">
+        <button type="button" class="booking-filter-btn active" data-booking-filter="upcoming" aria-pressed="true">Upcoming</button>
+        <button type="button" class="booking-filter-btn" data-booking-filter="past" aria-pressed="false">Past</button>
+        <button type="button" class="booking-filter-btn" data-booking-filter="cancelled" aria-pressed="false">Cancelled</button>
+      </div>
+    <?php endif; ?>
+
+    <div class="booking-empty" data-booking-empty <?= ($isSearching && count($bookings) === 0) ? '' : 'hidden' ?>>
+      <p data-booking-empty-message>
+        <?= $isSearching
+          ? 'No bookings matched your search. Check the reference code and try again.'
+          : 'No trips booked yet. Once you make a booking, your upcoming adventures will appear here.' ?>
+      </p>
+    </div>
+
+    <?php foreach ($bookings as $booking): ?>
+      <?php
+        $code = $booking['package_code'];
+        $meta = $packageMeta[$code] ?? [
+            'nation' => $booking['nation_name'] ?? $code,
+            'duration' => $booking['duration'] ?? '—'
+        ];
+        $statusRaw = $booking['booking_status'];
+        $isPending = $statusRaw === 'Pending';
+
+        if ($statusRaw === 'Cancelled' || $statusRaw === 'Expired') {
+            $filterBucket = 'cancelled';
+        } elseif ($booking['travel_date'] < $today) {
+            $filterBucket = 'past';
+        } else {
+            $filterBucket = 'upcoming';
+        }
+
+        $passengersStmt->execute([':booking_id' => (int)$booking['booking_id']]);
+        $passengers = $passengersStmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($passengers === []) {
+            $passengers = [[
+                'passenger_number' => 1,
+                'first_name' => $booking['first_name'],
+                'last_name' => $booking['last_name'],
+                'phone' => $booking['phone'],
+                'is_lead' => 1
+            ]];
+        }
+
+        $addonsStmt->execute([':booking_id' => (int)$booking['booking_id']]);
+        $addons = $addonsStmt->fetchAll(PDO::FETCH_ASSOC);
+      ?>
+      <article class="booking-card" data-booking-status="<?= htmlspecialchars($filterBucket, ENT_QUOTES, 'UTF-8') ?>">
+        <div class="booking-card-header">
+          <div>
+            <h2 class="booking-card-title">
+              <?= htmlspecialchars($code . ' — ' . $meta['nation'], ENT_QUOTES, 'UTF-8') ?>
+            </h2>
+            <p class="booking-card-refs">
+              Booking Ref: <strong><?= htmlspecialchars($booking['booking_reference'] ?? '—', ENT_QUOTES, 'UTF-8') ?></strong>
+              &nbsp;•&nbsp;
+              Invoice: <strong><?= htmlspecialchars($booking['invoice_reference'] ?? '—', ENT_QUOTES, 'UTF-8') ?></strong>
+            </p>
+          </div>
+          <div class="booking-header-right">
+            <span class="booking-status-badge status-<?= htmlspecialchars(strtolower($statusRaw), ENT_QUOTES, 'UTF-8') ?>">
+              <?= htmlspecialchars($statusRaw, ENT_QUOTES, 'UTF-8') ?>
+              <?php if (!empty($booking['payment_status']) && strcasecmp($booking['payment_status'], $statusRaw) !== 0): ?>
+                • <?= htmlspecialchars($booking['payment_status'], ENT_QUOTES, 'UTF-8') ?>
+              <?php endif; ?>
+            </span>
+            <?php if (!empty($booking['booking_reference'])): ?>
+              <a class="booking-invoice-link" href="booking-confirmation.php?reference=<?= rawurlencode($booking['booking_reference']) ?>">
+                View Invoice &amp; Confirmation
+              </a>
             <?php endif; ?>
-            <div class="reservation-success-actions">
-              <button type="button" class="reservation-success-close">Close</button>
-            </div>
           </div>
         </div>
-      <?php elseif ($flash): ?>
-        <div class="bookings-flash <?= $flash['type'] === 'success' ? 'bookings-flash-success' : 'bookings-flash-error' ?>">
-          <?= htmlspecialchars($flash['text'], ENT_QUOTES, 'UTF-8') ?>
+
+        <div class="booking-card-grid">
+          <div>
+            <span class="booking-meta-label">Payment Deadline</span>
+            <span class="booking-meta-value">
+              <?= $booking['payment_deadline']
+                ? htmlspecialchars(date('M j, Y g:i A', strtotime($booking['payment_deadline'])), ENT_QUOTES, 'UTF-8')
+                : '—' ?>
+            </span>
+            <?php if ($isPending && !empty($booking['payment_deadline'])): ?>
+              <span class="countdown-pill" data-seconds-remaining="<?= (int)($booking['seconds_remaining'] ?? 0) ?>" aria-live="off">
+                Calculating...
+              </span>
+            <?php endif; ?>
+          </div>
+          <div>
+            <span class="booking-meta-label">Duration</span>
+            <span class="booking-meta-value"><?= htmlspecialchars($meta['duration'], ENT_QUOTES, 'UTF-8') ?></span>
+          </div>
+          <div>
+            <span class="booking-meta-label">Lead Traveler</span>
+            <span class="booking-meta-value">
+              <?= htmlspecialchars($booking['first_name'] . ' ' . $booking['last_name'], ENT_QUOTES, 'UTF-8') ?>
+            </span>
+          </div>
+          <div>
+            <span class="booking-meta-label">Total Price</span>
+            <span class="booking-meta-value booking-price">
+              <?= number_format((float)$booking['total_price'], 2) ?> PHP
+            </span>
+          </div>
+          <div>
+            <span class="booking-meta-label">Contact Info</span>
+            <span class="booking-meta-value">
+              <?= htmlspecialchars($booking['email'], ENT_QUOTES, 'UTF-8') ?> &nbsp;|&nbsp;
+              <?= htmlspecialchars($booking['phone'], ENT_QUOTES, 'UTF-8') ?>
+            </span>
+          </div>
         </div>
-      <?php endif; ?>
 
-      <div class="booking-results">
-        <section class="booking-empty-state" data-booking-empty
-          <?= ($isSearching ? count($reservations) > 0 : $bookingCounts['upcoming'] > 0) ? 'hidden' : '' ?>>
-          <img src="images/traveler.webp" alt="Traveler standing with luggage and a signpost">
-          <p data-booking-empty-message>
-            <?= $isSearching
-              ? 'No bookings matched your search. Check the reference code and try again.'
-              : 'No trips booked yet. Once you make a booking, your upcoming adventures will appear here.' ?>
-          </p>
-          <a href="<?= $isSearching ? 'bookings.php' : 'about.php#trips' ?>">
-            <?= $isSearching ? 'View All Bookings' : 'Explore Packages' ?>
-          </a>
-        </section>
+        <?php if ($addons !== []): ?>
+          <div class="booking-addons-row">
+            <span class="booking-meta-label">Selected Add-Ons</span>
+            <ul class="booking-addons-list">
+              <?php foreach ($addons as $addon): ?>
+                <li>
+                  <?= htmlspecialchars($addon['addon_name'], ENT_QUOTES, 'UTF-8') ?> &times; <?= (int)$addon['quantity'] ?>
+                  (<?= htmlspecialchars(number_format((float)$addon['line_total'], 2), ENT_QUOTES, 'UTF-8') ?> PHP)
+                </li>
+              <?php endforeach; ?>
+            </ul>
+          </div>
+        <?php endif; ?>
 
-        <?php foreach ($reservations as $row): ?>
-          <?php
-          $bid = (int)$row['booking_id'];
-          $cardHidden = !$isSearching && $row['booking_status'] !== 'upcoming';
-          $cardPassengers = $passengersByBooking[$bid] ?? [];
-          $cardAddons = $addonsByBooking[$bid] ?? [];
-          ?>
-          <article class="booking-record-card"
-            data-booking-status="<?= htmlspecialchars($row['booking_status'], ENT_QUOTES, 'UTF-8') ?>"
-            <?= $cardHidden ? 'hidden' : '' ?>>
-            <h2>
-              <?= htmlspecialchars($row['package_code'] . ' — ' . $row['nation_name'], ENT_QUOTES, 'UTF-8') ?>
-            </h2>
+        <form method="post" action="bookings.php" class="booking-manage-form">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+          <input type="hidden" name="booking_id" value="<?= (int)$booking['booking_id'] ?>">
 
-            <?php if ($row['booking_reference'] !== null): ?>
-              <p><strong>Booking Reference:</strong> <?= htmlspecialchars($row['booking_reference'], ENT_QUOTES, 'UTF-8') ?></p>
-              <p><strong>Invoice Reference:</strong> <?= htmlspecialchars($row['invoice_reference'], ENT_QUOTES, 'UTF-8') ?></p>
-              <p><strong>Reservation Status:</strong> <?= htmlspecialchars($row['actual_booking_status'], ENT_QUOTES, 'UTF-8') ?>
-                <?php if (isset($row['payment_status'])): ?>
-                  | <strong>Payment:</strong> <?= htmlspecialchars($row['payment_status'], ENT_QUOTES, 'UTF-8') ?>
-                <?php endif; ?>
-              </p>
-              <?php if ($row['payment_deadline'] && $row['actual_booking_status'] === 'Pending'): ?>
-                <p>
-                  <strong>Payment Deadline:</strong>
-                  <?= htmlspecialchars(date('M j, Y g:i A', strtotime($row['payment_deadline'])), ENT_QUOTES, 'UTF-8') ?>
-                  <span class="countdown-pill" data-seconds-remaining="<?= (int)($row['seconds_remaining'] ?? 0) ?>" aria-live="off">
-                    Calculating...
-                  </span>
-                </p>
+          <div class="booking-edit-row">
+            <div class="booking-input-group">
+              <label for="date-<?= (int)$booking['booking_id'] ?>">Travel Date</label>
+              <input
+                id="date-<?= (int)$booking['booking_id'] ?>"
+                type="date"
+                name="travel_date"
+                min="<?= htmlspecialchars($minTravelDate, ENT_QUOTES, 'UTF-8') ?>"
+                value="<?= htmlspecialchars($booking['travel_date'], ENT_QUOTES, 'UTF-8') ?>"
+                <?= $isPending ? 'required' : 'disabled' ?>
+              >
+            </div>
+            <div class="booking-input-group">
+              <label>Travelers</label>
+              <div class="booking-traveler-readonly">
+                <strong data-pax-count><?= (int)$booking['travelers'] ?></strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="booking-manifest">
+            <div class="booking-manifest-head">
+              <h3 class="booking-manifest-title">
+                Passenger Manifest (<span data-pax-count><?= count($passengers) ?></span>)
+              </h3>
+              <?php if ($isPending): ?>
+                <button type="button" class="btn-add-passenger" data-add-passenger>+ Add Traveler</button>
               <?php endif; ?>
-            <?php endif; ?>
-
-            <p><strong>Lead Traveler:</strong> <?= htmlspecialchars($row['first_name'] . ' ' . $row['last_name'], ENT_QUOTES, 'UTF-8') ?></p>
-            <p><strong>Email:</strong> <?= htmlspecialchars($row['email'], ENT_QUOTES, 'UTF-8') ?> | <strong>Phone:</strong> <?= htmlspecialchars($row['phone'], ENT_QUOTES, 'UTF-8') ?></p>
-            <p><strong>Duration:</strong> <?= htmlspecialchars($row['duration'], ENT_QUOTES, 'UTF-8') ?></p>
-
-            <?php if ($cardPassengers !== []): ?>
-              <p class="booking-record-subheading"><strong>Passenger Records (<?= count($cardPassengers) ?>):</strong></p>
-              <ul class="booking-meta-list">
-                <?php foreach ($cardPassengers as $pax): ?>
-                  <li>
-                    Traveler #<?= (int)$pax['passenger_number'] ?><?= (int)$pax['is_lead'] === 1 ? ' (Lead)' : '' ?>:
-                    <?= htmlspecialchars($pax['first_name'] . ' ' . $pax['last_name'], ENT_QUOTES, 'UTF-8') ?>
-                    — <?= htmlspecialchars($pax['phone'], ENT_QUOTES, 'UTF-8') ?>
-                  </li>
-                <?php endforeach; ?>
-              </ul>
-            <?php endif; ?>
-
-            <?php if ($cardAddons !== []): ?>
-              <p><strong>Selected Add-Ons:</strong></p>
-              <ul class="booking-meta-list">
-                <?php foreach ($cardAddons as $addon): ?>
-                  <li>
-                    <?= htmlspecialchars($addon['addon_name'], ENT_QUOTES, 'UTF-8') ?> &times; <?= (int)$addon['quantity'] ?>
-                    (<?= htmlspecialchars(number_format((float)$addon['line_total'], 2), ENT_QUOTES, 'UTF-8') ?> PHP)
-                  </li>
-                <?php endforeach; ?>
-              </ul>
-            <?php endif; ?>
-
-            <p class="booking-record-total"><strong>Total Price:</strong> <?= htmlspecialchars(number_format((float)$row['total_price'], 2), ENT_QUOTES, 'UTF-8') ?> PHP</p>
-
-            <?php if ($row['booking_reference'] !== null): ?>
-              <p class="booking-record-link-wrap">
-                <a class="booking-record-invoice-link" href="booking-confirmation.php?reference=<?= rawurlencode($row['booking_reference']) ?>">
-                  View Invoice &amp; Confirmation
-                </a>
-              </p>
-            <?php endif; ?>
-
-            <?php if ($row['booking_reference'] === null || $row['actual_booking_status'] === 'Pending'): ?>
-              <form class="booking-update-form" action="bookings.php" method="POST">
-                <input type="hidden" name="action" value="update">
-                <input type="hidden" name="booking_id" value="<?= $bid ?>">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-
-                <div>
-                  <label>Travel Date</label>
-                  <input type="date" name="travel_date" min="<?= date('Y-m-d') ?>"
-                    value="<?= htmlspecialchars($row['travel_date'], ENT_QUOTES, 'UTF-8') ?>" required>
-                </div>
-
-                <div>
-                  <label>Travelers</label>
-                  <input type="number" name="travelers" min="1" max="20"
-                    value="<?= (int)$row['travelers'] ?>"
-                    <?= $row['booking_reference'] !== null ? 'readonly aria-describedby="traveler-count-note-' . $bid . '"' : '' ?>
-                    required>
-                  <?php if ($row['booking_reference'] !== null): ?>
-                    <small id="traveler-count-note-<?= $bid ?>" class="booking-traveler-note">Contact support to change travelers.</small>
+            </div>
+            <div class="booking-manifest-list" data-passenger-list>
+              <?php foreach ($passengers as $idx => $p): ?>
+                <div class="booking-passenger-row" data-passenger-row>
+                  <span class="passenger-badge">
+                    #<?= $idx + 1 ?><?= $idx === 0 ? ' Lead' : '' ?>
+                  </span>
+                  <input
+                    type="text"
+                    name="passengers[<?= $idx ?>][first_name]"
+                    value="<?= htmlspecialchars($p['first_name'], ENT_QUOTES, 'UTF-8') ?>"
+                    placeholder="First Name"
+                    maxlength="100"
+                    <?= $isPending ? 'required' : 'disabled' ?>
+                  >
+                  <input
+                    type="text"
+                    name="passengers[<?= $idx ?>][last_name]"
+                    value="<?= htmlspecialchars($p['last_name'], ENT_QUOTES, 'UTF-8') ?>"
+                    placeholder="Last Name"
+                    maxlength="100"
+                    <?= $isPending ? 'required' : 'disabled' ?>
+                  >
+                  <input
+                    type="tel"
+                    name="passengers[<?= $idx ?>][phone]"
+                    value="<?= htmlspecialchars($p['phone'], ENT_QUOTES, 'UTF-8') ?>"
+                    pattern="09[0-9]{8,9}"
+                    maxlength="11"
+                    placeholder="09XXXXXXXXX"
+                    <?= $isPending ? 'required' : 'disabled' ?>
+                  >
+                  <?php if ($isPending && $idx > 0): ?>
+                    <button type="button" class="btn-remove-passenger" data-remove-passenger>Remove</button>
+                  <?php else: ?>
+                    <span></span>
                   <?php endif; ?>
                 </div>
+              <?php endforeach; ?>
+            </div>
+          </div>
 
-                <button type="submit" class="btn-trip-view">Update Booking</button>
-              </form>
-            <?php endif; ?>
-
-            <?php if (
-                $row['booking_reference'] === null ||
-                in_array($row['actual_booking_status'], ['Pending', 'Confirmed'], true)
-            ): ?>
-              <form action="bookings.php" method="POST" data-confirm-message="Cancel this reservation and release its slots?">
-                <input type="hidden" name="action" value="delete">
-                <input type="hidden" name="booking_id" value="<?= $bid ?>">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                <button type="submit" class="btn-cancel-booking">
-                  Cancel Reservation
-                </button>
-              </form>
-            <?php endif; ?>
-          </article>
-        <?php endforeach; ?>
-      </div>
-    </div>
+          <?php if ($isPending): ?>
+            <div class="booking-card-actions">
+              <button
+                type="submit"
+                name="action"
+                value="cancel"
+                class="btn-booking-cancel"
+                onclick="return confirm('Are you sure you want to cancel this reservation?');"
+              >
+                Cancel Reservation
+              </button>
+              <button type="submit" name="action" value="update" class="btn-booking-update">
+                Save Changes
+              </button>
+            </div>
+          <?php endif; ?>
+        </form>
+      </article>
+    <?php endforeach; ?>
   </main>
 
-  <footer class="site-footer">
-    <div class="footer-container">
-      <div class="footer-brand-col">
-        <a href="mondstadt.php" class="footer-logo">
-          <svg class="footer-brand-icon" viewBox="0 0 44 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs>
-              <linearGradient id="footer-forward-icon" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="#83aae8" />
-                <stop offset="100%" stop-color="#0d3b73" />
-              </linearGradient>
-            </defs>
-            <path d="M2 4.5C2 2.6 4.1 1.5 5.7 2.5L22.5 13C24 13.9 24 16.1 22.5 17L5.7 27.5C4.1 28.5 2 27.4 2 25.5V4.5Z" fill="url(#footer-forward-icon)" />
-            <path d="M18 4.5C18 2.6 20.1 1.5 21.7 2.5L38.5 13C40 13.9 40 16.1 38.5 17L21.7 27.5C20.1 28.5 18 27.4 18 25.5V4.5Z" fill="url(#footer-forward-icon)" />
-          </svg>
-          <span class="footer-brand-text">teyvat<span class="brand-highlight">go</span></span>
-        </a>
-        <div class="footer-contact">
-          <p>Tel : 09451236789</p>
-          <p>Email : teyvatgo@gmail.com</p>
-          <p>Address : West Wind Boulevard, Knights<br>Quarter, Mondstadt City, Teyvat 1001</p>
-        </div>
-      </div>
+  <script>
+    (function () {
+      document.querySelectorAll('.booking-manage-form').forEach(function (form) {
+        const list = form.querySelector('[data-passenger-list]');
+        const addBtn = form.querySelector('[data-add-passenger]');
+        const card = form.closest('.booking-card');
+        if (!list) return;
 
-      <div class="footer-links-col">
-        <h3>DESTINATIONS</h3>
-        <ul>
-          <li><a href="mondstadt.php">MONDSTADT</a></li>
-          <li><a href="liyue.php">LIYUE</a></li>
-          <li><a href="inazuma.php">INAZUMA</a></li>
-          <li><a href="sumeru.php">SUMERU</a></li>
-          <li><a href="fontaine.php">FONTAINE</a></li>
-          <li><a href="natlan.php">NATLAN</a></li>
-          <li><a href="snezhnaya.php">SNEZHNAYA</a></li>
-        </ul>
-      </div>
+        function reindex() {
+          const rows = Array.from(list.querySelectorAll('[data-passenger-row]'));
+          rows.forEach(function (row, idx) {
+            const badge = row.querySelector('.passenger-badge');
+            if (badge) badge.textContent = '#' + (idx + 1) + (idx === 0 ? ' Lead' : '');
+            const inputs = row.querySelectorAll('input');
+            if (inputs[0]) inputs[0].name = 'passengers[' + idx + '][first_name]';
+            if (inputs[1]) inputs[1].name = 'passengers[' + idx + '][last_name]';
+            if (inputs[2]) inputs[2].name = 'passengers[' + idx + '][phone]';
+          });
+          if (card) {
+            card.querySelectorAll('[data-pax-count]').forEach(function (el) {
+              el.textContent = String(rows.length);
+            });
+          }
+          if (addBtn) addBtn.disabled = rows.length >= 20;
+        }
 
-      <div class="footer-social-col">
-        <ul class="footer-primary-links">
-          <li><a href="about.php">ABOUT US</a></li>
-          <li><a href="bookings.php">MY BOOKINGS</a></li>
-          <li><a href="about.php#contact">CONTACT</a></li>
-        </ul>
-        <div class="footer-connect">
-          <h3>CONNECT WITH US</h3>
-          <div class="social-icons">
-            <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" aria-label="Teyvat Go on Facebook">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M22 12c0-5.52-4.48-10-10-10S2 6.48 2 12c0 4.84 3.44 8.87 8 9.8V15H8v-3h2V9.5C10 7.57 11.57 6 13.5 6H16v3h-2c-.55 0-1 .45-1 1v2h3v3h-3v6.95c5.05-.5 9-4.76 9-9.95z"/>
-              </svg>
-            </a>
-            <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Teyvat Go on Instagram">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-              </svg>
-            </a>
-            <a href="https://www.tiktok.com/" target="_blank" rel="noopener noreferrer" aria-label="Teyvat Go on TikTok">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
-              </svg>
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="footer-bottom">
-      <p>&copy; 2026 All Rights Reserved | Teyvat Go</p>
-    </div>
-  </footer>
+        if (addBtn) {
+          addBtn.addEventListener('click', function () {
+            const rows = list.querySelectorAll('[data-passenger-row]');
+            if (rows.length >= 20) return;
 
+            const row = document.createElement('div');
+            row.className = 'booking-passenger-row';
+            row.setAttribute('data-passenger-row', '');
+
+            const badge = document.createElement('span');
+            badge.className = 'passenger-badge';
+
+            const first = document.createElement('input');
+            first.type = 'text';
+            first.placeholder = 'First Name';
+            first.maxLength = 100;
+            first.required = true;
+
+            const last = document.createElement('input');
+            last.type = 'text';
+            last.placeholder = 'Last Name';
+            last.maxLength = 100;
+            last.required = true;
+
+            const phone = document.createElement('input');
+            phone.type = 'tel';
+            phone.placeholder = '09XXXXXXXXX';
+            phone.pattern = '09[0-9]{8,9}';
+            phone.maxLength = 11;
+            phone.required = true;
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn-remove-passenger';
+            removeBtn.setAttribute('data-remove-passenger', '');
+            removeBtn.textContent = 'Remove';
+
+            row.append(badge, first, last, phone, removeBtn);
+            list.appendChild(row);
+            reindex();
+          });
+        }
+
+        list.addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-remove-passenger]');
+          if (!btn) return;
+          const row = btn.closest('[data-passenger-row]');
+          if (!row) return;
+          row.remove();
+          reindex();
+        });
+      });
+    }());
+  </script>
   <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>
 </body>
 </html>

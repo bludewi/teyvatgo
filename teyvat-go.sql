@@ -161,7 +161,15 @@ INSERT INTO users (full_name, email, password_hash, role, assigned_nation) VALUE
 ('Nahida', 'sumeru.ops@teyvatgo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Staff', 'Sumeru'),
 ('Neuvillette', 'fontaine.ops@teyvatgo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Staff', 'Fontaine'),
 ('Mavuika', 'natlan.ops@teyvatgo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Staff', 'Natlan'),
-('Childe Tartaglia', 'snezhnaya.ops@teyvatgo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Staff', 'Snezhnaya');
+('Childe Tartaglia', 'snezhnaya.ops@teyvatgo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Staff', 'Snezhnaya'),
+('Traveler Guest', 'traveler@teyvatgo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'customer', 'All Nations');
+
+UPDATE users
+SET first_name = 'Traveler',
+    last_name = 'Guest',
+    phone = '09171234567',
+    address = 'Mondstadt City, Teyvat'
+WHERE email = 'traveler@teyvatgo.com';
 
 INSERT INTO packages (package_code, nation_name, duration, base_price) VALUES
   ('MOND-01', 'Mondstadt', '3 days / 2 nights', 12500.00),

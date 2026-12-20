@@ -90,11 +90,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <input type="hidden" name="login_mode" value="<?= $isDirectorLogin ? 'director' : 'shared' ?>">
       <div class="login-field">
         <label for="email">Email</label>
-        <input id="email" name="email" type="email" maxlength="100" autocomplete="email" value="<?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>" required>
+        <input id="email" name="email" type="email" maxlength="100" autocomplete="email" value="<?= htmlspecialchars($email !== '' ? $email : ($isDirectorLogin ? '' : 'traveler@teyvatgo.com'), ENT_QUOTES, 'UTF-8') ?>" required>
       </div>
       <div class="login-field">
         <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <input id="password" name="password" type="password" autocomplete="current-password" value="<?= $isDirectorLogin ? '' : 'password' ?>" required>
       </div>
       <button class="login-submit" type="submit"><?= $isDirectorLogin ? 'Director Login' : 'Login' ?></button>
     </form>
