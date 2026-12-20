@@ -3369,7 +3369,8 @@ html:has(.header-wrapper) #contact {
 }
 
 .booking-client-error {
-  margin-bottom: 1rem;
+  margin-top: 0.4rem;
+  margin-bottom: 0;
   color: #8a1111;
   font-size: 0.9rem;
   font-weight: 600;

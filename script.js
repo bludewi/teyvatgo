@@ -650,7 +650,13 @@ if (headerWrapper && 'ResizeObserver' in window) {
       banner = document.createElement('p');
       banner.className = 'booking-client-error';
       banner.setAttribute('role', 'alert');
-      form.prepend(banner);
+
+      const travelDateInput = form.querySelector('#travel-date');
+      if (travelDateInput) {
+        travelDateInput.insertAdjacentElement('afterend', banner);
+      } else {
+        form.prepend(banner);
+      }
     }
     banner.textContent = message;
   }
