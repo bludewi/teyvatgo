@@ -1,3 +1,4 @@
+<?php require_once 'includes/auth.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,45 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Freeman&family=Inter:wght@500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 </head>
 
 <body>
 
-  <div class="header-wrapper">
-    <header class="navbar">
-      <a href="mondstadt.php" class="logo">
-        <svg class="brand-icon" viewBox="0 0 44 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="forward-icon" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#83aae8" />
-              <stop offset="100%" stop-color="#0d3b73" />
-            </linearGradient>
-          </defs>
-          <path d="M2 4.5C2 2.6 4.1 1.5 5.7 2.5L22.5 13C24 13.9 24 16.1 22.5 17L5.7 27.5C4.1 28.5 2 27.4 2 25.5V4.5Z" fill="url(#forward-icon)" />
-          <path d="M18 4.5C18 2.6 20.1 1.5 21.7 2.5L38.5 13C40 13.9 40 16.1 38.5 17L21.7 27.5C20.1 28.5 18 27.4 18 25.5V4.5Z" fill="url(#forward-icon)" />
-        </svg>
-        <span class="brand-text">teyvat<span class="brand-highlight">go</span></span>
-      </a>
-      <nav class="nav-links">
-        <details class="destination-menu">
-          <summary>DESTINATIONS</summary>
-          <div class="destination-dropdown">
-            <a href="mondstadt.php">MONDSTADT</a>
-            <a href="liyue.php">LIYUE</a>
-            <a href="inazuma.php">INAZUMA</a>
-            <a href="sumeru.php">SUMERU</a>
-            <a href="fontaine.php">FONTAINE</a>
-            <a href="natlan.php">NATLAN</a>
-            <a href="snezhnaya.php">SNEZHNAYA</a>
-          </div>
-        </details>
-        <a href="about.php">ABOUT US</a>
-        <a href="bookings.php">MY BOOKINGS</a>
-        <a href="about.php#contact" class="btn-contact">CONTACT</a>
-      </nav>
-    </header>
-  </div>
+  <div class="header-wrapper"><?php require 'includes/navbar.php'; ?></div>
 
   <main>
     <section class="hero-destination hero-inazuma">
@@ -73,9 +41,9 @@
         <div class="about-text">
         <h2>ABOUT INAZUMA</h2>
         <p>
-           About Inazuma, known as the Nation of Eternity, is a captivating archipelago where striking 
+           About Inazuma, known as the Nation of Eternity, is a captivating archipelago where striking
            violet foliage meets tranquil coastal waters. Renowned for its time-honored traditions, sacred
-           mountain shrines, and historic castle architecture, it offers travelers a serene yet culturally 
+           mountain shrines, and historic castle architecture, it offers travelers a serene yet culturally
            rich island escape. From bustling port streets to quiet cliffside sanctuaries, every island in
            Inazuma preserves centuries of proud heritage and natural beauty.
         </p>
@@ -119,7 +87,7 @@
             <span class="tape" aria-hidden="true"></span>
             <img src="images/uix-sharp--cherry-blossom.svg" class="note-icon" alt="" aria-hidden="true">
             <p>
-            <strong>You love picturesque islands adorned with cherry blossoms</strong>, 
+            <strong>You love picturesque islands adorned with cherry blossoms</strong>,
             tranquil gardens, and breathtaking coastal views.
             </p>
         </article>
@@ -139,7 +107,7 @@
             <span class="tape" aria-hidden="true"></span>
             <img src="images/boxicons--shinto.svg" class="note-icon" alt="" aria-hidden="true">
             <p>
-            <strong>You enjoy visiting sacred shrines, ancient castles, and spiritual landmarks</strong> 
+            <strong>You enjoy visiting sacred shrines, ancient castles, and spiritual landmarks</strong>
             steeped in tradition and mystery.
             </p>
         </article>
@@ -159,7 +127,7 @@
             <span class="tape" aria-hidden="true"></span>
             <img src="images/iconmind--ocean-outline-thin.svg" class="note-icon" alt="" aria-hidden="true">
             <p>
-            <strong>You crave adventure and are drawn to dramatic ocean scenery</strong>, 
+            <strong>You crave adventure and are drawn to dramatic ocean scenery</strong>,
             rugged landscapes, and an atmosphere filled with legends.
             </p>
         </article>
@@ -183,11 +151,11 @@
             <h3>NAKURAMI ISLAND GRAND SHRINE</h3>
             <p>
                 Perched high atop Mt. Yougou, the Narukami Island Grand Shrine welcomes
-                travelers with its iconic Sacred Sakura tree and winding path of crimson 
-                torii gates. Stroll through the tranquil courtyard, draw a traditional fortune 
-                slip, or take in sweeping panoramic views of the surrounding islands and open sea. 
-                The crisp mountain air and gentle rustle of violet blossoms create a peaceful 
-                atmosphere unlike anywhere else in Teyvat. Every step along this sacred summit 
+                travelers with its iconic Sacred Sakura tree and winding path of crimson
+                torii gates. Stroll through the tranquil courtyard, draw a traditional fortune
+                slip, or take in sweeping panoramic views of the surrounding islands and open sea.
+                The crisp mountain air and gentle rustle of violet blossoms create a peaceful
+                atmosphere unlike anywhere else in Teyvat. Every step along this sacred summit
                 offers a memorable glimpse into Inazuma's spiritual heart.
             </p>
         </div>
@@ -202,11 +170,11 @@
             <h3>RITOU TRADING PORT</h3>
             <p>
                 Serving as the vibrant maritime entrance to Inazuma, Ritou Trading Port
-                blends busy merchant docks with picturesque autumn-hued maple pathways. 
-                Wander along the wooden waterfront piers, sample authentic local street 
-                snacks, or browse unique island crafts from international traders. As the 
-                afternoon sun reflects off the harbor waters, the port comes alive with warm 
-                lantern light and lively coastal charm. It is the ideal starting point for 
+                blends busy merchant docks with picturesque autumn-hued maple pathways.
+                Wander along the wooden waterfront piers, sample authentic local street
+                snacks, or browse unique island crafts from international traders. As the
+                afternoon sun reflects off the harbor waters, the port comes alive with warm
+                lantern light and lively coastal charm. It is the ideal starting point for
                 travelers eager to experience Inazuma's daily rhythm.
             </p>
         </div>
@@ -224,7 +192,7 @@
                 as a breathtaking masterpiece of traditional fortress architecture and royal heritage.
                 Admire its sweeping curved eaves, intricate timber craftsmanship, and commanding stone
                 walls from the surrounding scenic viewpoints. Visitors can walk the historic avenues leading
-                up to the citadel while learning about the stories that shaped the archipelago. Standing before 
+                up to the citadel while learning about the stories that shaped the archipelago. Standing before
                 Tenshukaku offers an unforgettable sense of grandeur and timeless elegance.
             </p>
         </div>
@@ -279,7 +247,7 @@
             <article class="itinerary-item day-1">
             <h3>DAY 1 - Arrival at Ritou Trading Port</h3>
             <p>
-                Check-in at Ritou Port Office, customs and orientation briefing, 
+                Check-in at Ritou Port Office, customs and orientation briefing,
                 afternoon coastal walk through the maple-lined port streets, and welcome tea
                 and dango (sweet rice dumpling) tasting.
             </p>
@@ -288,7 +256,7 @@
             <article class="itinerary-item day-2">
             <h3>DAY 2 - Sacred Ascent to Grand Narukami Shrine</h3>
             <p>
-               Morning climb up Mt. Yougou (sacred mountain) through the Thousand Torii Gates (traditional shrine archways), 
+               Morning climb up Mt. Yougou (sacred mountain) through the Thousand Torii Gates (traditional shrine archways),
                guided cultural tour of the Grand Narukami Shrine, and panoramic coastal viewing.
             </p>
             </article>
@@ -311,7 +279,7 @@
         </div>
     </div>
     </section>
-    
+
     <!-- Ready to Explore CTA Banner -->
     <section id="package" class="booking-cta">
     <div class="booking-container">
@@ -324,7 +292,7 @@
             <p>Package code: <span>INAZ-03</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=INAZ-03" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 
@@ -345,7 +313,7 @@
             </summary>
             <div class="faq-answer">
             <p>
-                Modest, comfortable layered clothing and slip-on walking shoes with sturdy 
+                Modest, comfortable layered clothing and slip-on walking shoes with sturdy
                 grip—ideal for shrine visits and climbing the stone steps of Mt. Yougou (sacred mountain).
             </p>
             </div>
@@ -372,7 +340,7 @@
             </summary>
             <div class="faq-answer">
             <p>
-               Yes, families are welcome, though the climb through the Thousand Torii Gates (shrine archways) 
+               Yes, families are welcome, though the climb through the Thousand Torii Gates (shrine archways)
                to the Grand Narukami Shrine involves sustained stairways that require steady pacing for young children.
             </p>
             </div>
@@ -386,7 +354,7 @@
             <div class="faq-answer">
             <p>
                Moderate to high walking (3 to 4 hours daily), primarily along coastal port walkways
-               in Ritou and uphill stone steps leading to Narukami Shrine. 
+               in Ritou and uphill stone steps leading to Narukami Shrine.
             </p>
             </div>
         </details>
@@ -412,7 +380,7 @@
             <div class="faq-answer">
             <p>
                Observe traditional shrine etiquette (bow at the torii archways and keep voices low
-               at Grand Narukami Shrine), obey Tenryou Commission (local security force) perimeter rules 
+               at Grand Narukami Shrine), obey Tenryou Commission (local security force) perimeter rules
                around Tenshukaku, and keep your Ritou travel pass on hand at all times.
             </p>
             </div>
@@ -502,96 +470,8 @@
     </div>
   </footer>
 
-<!-- Booking Modal (#book) -->
-  <div id="booking-modal" class="modal-overlay" aria-hidden="true" hidden>
-    <div class="booking-modal-card" role="dialog" aria-modal="true" aria-labelledby="booking-modal-heading">
-      <div class="booking-modal-left">
-        <div class="booking-modal-image">
-          <img src="images/hero-inazuma.webp" alt="Sacred Sakura and purple torii gates in Inazuma" draggable="false">
-        </div>
-        <div class="booking-modal-summary">
-          <h3>INAZUMA</h3>
-          <p><strong>Duration:</strong> 4 Days / 3 Nights</p>
-          <p><strong>Your Stops:</strong> Nakurami Grand Shrine, Ritou Trading Port, Tenshukaku</p>
-        </div>
-      </div>
+  <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>
 
-      <div class="booking-modal-right">
-        <h2 id="booking-modal-heading" class="booking-modal-title">INAZ-03 / INAZUMA</h2>
-
-        <form id="booking-form" action="book.php" method="POST" novalidate>
-          <input type="hidden" name="package_code" value="INAZ-03">
-          <input type="hidden" id="base-price" value="18000">
-
-          <h3 class="booking-section-label">YOUR DETAILS</h3>
-          <div class="booking-form-grid">
-            <div class="booking-field">
-              <label for="book-first-name">Lead Traveler First Name</label>
-              <input type="text" id="book-first-name" name="first_name" placeholder="Ex. Jane" required>
-              <small class="field-error" id="book-first-name-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-last-name">Last Name</label>
-              <input type="text" id="book-last-name" name="last_name" placeholder="Ex. Smith" required>
-              <small class="field-error" id="book-last-name-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-email">Confirmation Email</label>
-              <input type="email" id="book-email" name="email" placeholder="example@gmail.com" required>
-              <small class="field-error" id="book-email-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-phone">Phone Number</label>
-              <input type="tel" id="book-phone" name="phone" placeholder="Ex. 0912345678" required>
-              <small class="field-error" id="book-phone-error"></small>
-            </div>
-          </div>
-
-          <h3 class="booking-section-label">YOUR TRIP</h3>
-          <div class="booking-form-grid">
-            <div class="booking-field">
-              <label for="book-date">When would you like to travel?</label>
-              <input type="date" id="book-date" name="travel_date" required>
-              <small class="field-error" id="book-date-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-travelers">How many travelers?</label>
-              <input type="number" id="book-travelers" name="travelers" min="1" max="20" value="1" required>
-              <small class="field-error" id="book-travelers-error"></small>
-            </div>
-          </div>
-
-          <div class="booking-total-box">
-            <div class="booking-total-breakdown">
-              <span class="total-label">Estimated Total</span>
-              <span class="total-formula" id="book-price-formula">18,000 PHP x 1</span>
-            </div>
-            <div class="booking-total-amount" id="book-total-price">18,000 PHP</div>
-          </div>
-
-          <div class="booking-terms">
-            <label class="terms-checkbox-label" for="book-terms">
-              <input type="checkbox" id="book-terms" name="agree_terms" required>
-              <span>I agree to the booking terms and cancellation policy.</span>
-            </label>
-            <small class="field-error" id="book-terms-error"></small>
-          </div>
-
-          <div class="booking-modal-actions">
-            <button type="button" class="btn-modal-cancel" id="cancel-booking-modal">CANCEL</button>
-            <button type="submit" class="btn-modal-confirm">CONFIRM RESERVATION</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <script src="script.js"></script>
-  
 </body>
 
 </html>

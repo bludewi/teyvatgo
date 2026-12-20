@@ -1,3 +1,4 @@
+<?php require_once 'includes/auth.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,45 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Freeman&family=Inter:wght@500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 </head>
 
 <body>
 
-  <div class="header-wrapper">
-    <header class="navbar">
-      <a href="mondstadt.php" class="logo">
-        <svg class="brand-icon" viewBox="0 0 44 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="forward-icon" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#83aae8" />
-              <stop offset="100%" stop-color="#0d3b73" />
-            </linearGradient>
-          </defs>
-          <path d="M2 4.5C2 2.6 4.1 1.5 5.7 2.5L22.5 13C24 13.9 24 16.1 22.5 17L5.7 27.5C4.1 28.5 2 27.4 2 25.5V4.5Z" fill="url(#forward-icon)" />
-          <path d="M18 4.5C18 2.6 20.1 1.5 21.7 2.5L38.5 13C40 13.9 40 16.1 38.5 17L21.7 27.5C20.1 28.5 18 27.4 18 25.5V4.5Z" fill="url(#forward-icon)" />
-        </svg>
-        <span class="brand-text">teyvat<span class="brand-highlight">go</span></span>
-      </a>
-      <nav class="nav-links">
-        <details class="destination-menu">
-          <summary>DESTINATIONS</summary>
-          <div class="destination-dropdown">
-            <a href="mondstadt.php">MONDSTADT</a>
-            <a href="liyue.php">LIYUE</a>
-            <a href="inazuma.php">INAZUMA</a>
-            <a href="sumeru.php">SUMERU</a>
-            <a href="fontaine.php">FONTAINE</a>
-            <a href="natlan.php">NATLAN</a>
-            <a href="snezhnaya.php">SNEZHNAYA</a>
-          </div>
-        </details>
-        <a href="about.php">ABOUT US</a>
-        <a href="bookings.php">MY BOOKINGS</a>
-        <a href="about.php#contact" class="btn-contact">CONTACT</a>
-      </nav>
-    </header>
-  </div>
+  <div class="header-wrapper"><?php require 'includes/navbar.php'; ?></div>
 
   <main>
     <section class="hero-destination hero-sumeru">
@@ -274,7 +242,7 @@
         </div>
     </div>
     </section>
-    
+
     <!-- Ready to Explore CTA Banner -->
     <section id="package" class="booking-cta">
     <div class="booking-container">
@@ -287,7 +255,7 @@
             <p>Package code: <span>SUME-04</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=SUME-04" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 
@@ -456,6 +424,9 @@
       <p>&copy; 2026 All Rights Reserved | Teyvat Go</p>
     </div>
   </footer>
+
+  <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>
+
 </body>
 
 </html>

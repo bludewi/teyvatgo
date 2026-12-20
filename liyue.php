@@ -1,3 +1,4 @@
+<?php require_once 'includes/auth.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,45 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Freeman&family=Inter:wght@500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 </head>
 
 <body>
 
-  <div class="header-wrapper">
-    <header class="navbar">
-      <a href="liyue.php" class="logo">
-        <svg class="brand-icon" viewBox="0 0 44 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="forward-icon" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#83aae8" />
-              <stop offset="100%" stop-color="#0d3b73" />
-            </linearGradient>
-          </defs>
-          <path d="M2 4.5C2 2.6 4.1 1.5 5.7 2.5L22.5 13C24 13.9 24 16.1 22.5 17L5.7 27.5C4.1 28.5 2 27.4 2 25.5V4.5Z" fill="url(#forward-icon)" />
-          <path d="M18 4.5C18 2.6 20.1 1.5 21.7 2.5L38.5 13C40 13.9 40 16.1 38.5 17L21.7 27.5C20.1 28.5 18 27.4 18 25.5V4.5Z" fill="url(#forward-icon)" />
-        </svg>
-        <span class="brand-text">teyvat<span class="brand-highlight">go</span></span>
-      </a>
-      <nav class="nav-links">
-        <details class="destination-menu">
-          <summary>DESTINATIONS</summary>
-          <div class="destination-dropdown">
-            <a href="mondstadt.php">MONDSTADT</a>
-            <a href="liyue.php">LIYUE</a>
-            <a href="inazuma.php">INAZUMA</a>
-            <a href="sumeru.php">SUMERU</a>
-            <a href="fontaine.php">FONTAINE</a>
-            <a href="natlan.php">NATLAN</a>
-            <a href="snezhnaya.php">SNEZHNAYA</a>
-          </div>
-        </details>
-        <a href="about.php">ABOUT US</a>
-        <a href="bookings.php">MY BOOKINGS</a>
-        <a href="about.php#contact" class="btn-contact">CONTACT</a>
-      </nav>
-    </header>
-  </div>
+  <div class="header-wrapper"><?php require 'includes/navbar.php'; ?></div>
 
   <main>
     <section class="hero-destination hero-liyue">
@@ -75,12 +43,12 @@
         <p>
            Liyue, known as the Nation of Contracts, is a breathtaking destination
            where towering mountains meet sparkling harbors. Renowned for its rich
-           traditions, bustling markets, and stunning stone landscapes, it offers 
-           travelers a unique blend of cultural heritage and natural wonder. From 
-           scenic peaks to vibrant waterfront districts, every corner of Liyue 
+           traditions, bustling markets, and stunning stone landscapes, it offers
+           travelers a unique blend of cultural heritage and natural wonder. From
+           scenic peaks to vibrant waterfront districts, every corner of Liyue
            tells a story shaped by history and prosperity.
         </p>
-    
+
         </div>
 
         <div class="about-gallery">
@@ -121,7 +89,7 @@
             <span class="tape" aria-hidden="true"></span>
             <img src="images/fluent--food-16-regular.svg" class="note-icon" alt="" aria-hidden="true">
             <p>
-            <strong>You love discovering local cuisine</strong> and want to experience 
+            <strong>You love discovering local cuisine</strong> and want to experience
             everything from bustling street food stalls to elegant harbor-side dining.
             </p>
         </article>
@@ -131,9 +99,9 @@
             <span class="tape" aria-hidden="true"></span>
             <img src="images/coolicons--mountain-sharp.svg" class="note-icon" alt="" aria-hidden="true">
             <p>
-            <strong>You are drawn to dramatic mountain landscapes, towering stone peaks,</strong> 
+            <strong>You are drawn to dramatic mountain landscapes, towering stone peaks,</strong>
             and some of the most breathtaking natural views in Teyvat.
-         
+
             </p>
         </article>
 
@@ -142,7 +110,7 @@
             <span class="tape" aria-hidden="true"></span>
             <img src="images/uix-sharp--drum-festival.svg" class="note-icon" alt="" aria-hidden="true">
             <p>
-            <strong>You enjoy rich traditions and cultural festivals</strong> that bring 
+            <strong>You enjoy rich traditions and cultural festivals</strong> that bring
             centuries of history and folklore to life.
             </p>
         </article>
@@ -152,7 +120,7 @@
             <span class="tape" aria-hidden="true"></span>
             <img src="images/uix-sharp--festival-crowd.svg" class="note-icon" alt="" aria-hidden="true">
             <p>
-            <strong>You love exploring vibrant markets</strong> filled with 
+            <strong>You love exploring vibrant markets</strong> filled with
             handcrafted goods, rare treasures, and unique regional specialties.
             </p>
         </article>
@@ -203,10 +171,10 @@
         <div class="stop-text">
             <h3>MT. AOCANG</h3>
             <p>
-            Climb the majestic peak of Mt. Aocang for panoramic views of the surrounding landscape. 
+            Climb the majestic peak of Mt. Aocang for panoramic views of the surrounding landscape.
             This challenging hike rewards adventurers with breathtaking vistas of the sea, distant
-            mountains, and the vibrant city of Liyue below. The trail winds through dense 
-            forests and open meadows, offering a diverse range of flora and fauna to observe 
+            mountains, and the vibrant city of Liyue below. The trail winds through dense
+            forests and open meadows, offering a diverse range of flora and fauna to observe
              along the way. Many travelers find the journey as rewarding as the summit itself.
             </p>
         </div>
@@ -220,7 +188,7 @@
         <div class="stop-text">
             <h3>WANGSHU INN</h3>
             <p>
-            Nestled in the heart of Liyue, Wangshu Inn offers a unique blend of traditional 
+            Nestled in the heart of Liyue, Wangshu Inn offers a unique blend of traditional
             architecture and modern comfort. Surrounded by lush gardens and traditional teahouses,
             this inn provides a tranquil retreat for travelers seeking to immerse themselves in the
             local culture. Enjoy the warm hospitality and delicious regional cuisine while taking in
@@ -278,8 +246,8 @@
             <article class="itinerary-item day-1">
             <h3>DAY 1 - Arrival &amp; Liyue Harbor Promenade</h3>
             <p>
-                Check-in at Liyue Harbor Branch, orientation briefing, afternoon 
-                walking tour of the commercial docks and Feiyun Slope, and welcome 
+                Check-in at Liyue Harbor Branch, orientation briefing, afternoon
+                walking tour of the commercial docks and Feiyun Slope, and welcome
                 culinary tasting banquet.
             </p>
             </article>
@@ -287,7 +255,7 @@
             <article class="itinerary-item day-2">
             <h3>DAY 2 - Ascent to Mt. Aocang</h3>
             <p>
-               Morning excursion into the karst mountain peaks of Mt. Aocang, guided 
+               Morning excursion into the karst mountain peaks of Mt. Aocang, guided
                folklore tour of the adepti sanctuaries, and scenic valley viewpoints.
             </p>
             </article>
@@ -295,7 +263,7 @@
             <article class="itinerary-item day-3">
             <h3>DAY 3 - Dihua Marsh & Wangshu Inn</h3>
             <p>
-                Morning boat ride across Dihua Marsh(wetland river valley), afternoon heritage tour and 
+                Morning boat ride across Dihua Marsh(wetland river valley), afternoon heritage tour and
                 observation deck visit at Wangshu Inn, and free evening at the inn's terrace.
             </p>
             </article>
@@ -311,7 +279,7 @@
         </div>
     </div>
     </section>
-    
+
     <!-- Ready to Explore CTA Banner -->
     <section id="package" class="booking-cta">
     <div class="booking-container">
@@ -324,7 +292,7 @@
             <p>Package code: <span>LIYUE-02</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=LIYUE-02" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 
@@ -345,8 +313,8 @@
             </summary>
             <div class="faq-answer">
             <p>
-                Breathable layers and sturdy, non-slip walking shoes are essential 
-                for climbing stone stairways around Liyue Harbor and the misty mountain paths 
+                Breathable layers and sturdy, non-slip walking shoes are essential
+                for climbing stone stairways around Liyue Harbor and the misty mountain paths
                 of Mt. Aocang.
             </p>
             </div>
@@ -359,7 +327,7 @@
             </summary>
             <div class="faq-answer">
             <p>
-                Bring your LIYU-02 booking code, valid travel ID, a light rain jacket for 
+                Bring your LIYU-02 booking code, valid travel ID, a light rain jacket for
                 mountain mist, a camera for karst viewpoints, and extra Mora (local currency)
                  for harbor tea and jade souvenirs.
             </p>
@@ -373,7 +341,7 @@
             </summary>
             <div class="faq-answer">
             <p>
-               Yes, though families with young children or elderly guests should note 
+               Yes, though families with young children or elderly guests should note
                the stepped stone inclines at Mt. Aocang; our boat transfer across Dihua
                Marsh (wetland river valley) offers a restful break.
             </p>
@@ -387,7 +355,7 @@
             </summary>
             <div class="faq-answer">
             <p>
-               Moderate to brisk walking (about 3 hours daily), including stepped stone trails 
+               Moderate to brisk walking (about 3 hours daily), including stepped stone trails
                at Mt. Aocang and boardwalks around Wangshu Inn.
             </p>
             </div>
@@ -400,7 +368,7 @@
             </summary>
             <div class="faq-answer">
             <p>
-               Yes. You have free leisure time on Day 3 evening at Wangshu Inn's observation 
+               Yes. You have free leisure time on Day 3 evening at Wangshu Inn's observation
                terrace and Day 4 morning at Liyue Harbor’s commercial markets.
             </p>
             </div>
@@ -414,7 +382,7 @@
             <div class="faq-answer">
             <p>
                 Respect all written contracts and merchant stalls in Liyue Harbor, stay on marked
-                stone pathways around Mt. Aocang’s sanctuaries, and do not disturb wildlife in 
+                stone pathways around Mt. Aocang’s sanctuaries, and do not disturb wildlife in
                 Dihua Marsh (wetland river valley).
             </p>
             </div>
@@ -504,107 +472,7 @@
     </div>
   </footer>
 
-<!-- Booking Modal (#book) -->
-  <div id="booking-modal" class="modal-overlay" aria-hidden="true" hidden>
-    <div class="booking-modal-card" role="dialog" aria-modal="true" aria-labelledby="booking-modal-heading">
-      <!-- Left Column: Destination Photo & Package Info -->
-      <div class="booking-modal-left">
-        <div class="booking-modal-image">
-          <!-- UPDATE 1: image src and alt -->
-          <img src="images/liyue-hero.jpg" alt="Golden lanterns and cliffs of Liyue Harbor">
-        </div>
-        <div class="booking-modal-summary">
-          <!-- UPDATE 2: Nation Name -->
-          <h3>LIYUE</h3>
-          <!-- UPDATE 3: Duration -->
-          <p><strong>Duration:</strong> 4 Days / 3 Nights</p>
-          <!-- UPDATE 4: Stops -->
-          <p><strong>Your Stops:</strong> Liyue Harbor, Mt. Aocang, Wangshu Inn</p>
-        </div>
-      </div>
-
-      <!-- Right Column: Reservation Form -->
-      <div class="booking-modal-right">
-        <!-- UPDATE 5: Package Code / Nation Heading -->
-        <h2 id="booking-modal-heading" class="booking-modal-title">LIYUE-02 / LIYUE</h2>
-
-        <form id="booking-form" action="book.php" method="POST" novalidate>
-          <!-- UPDATE 6: package_code value -->
-          <input type="hidden" name="package_code" value="LIYUE-02">
-          <!-- UPDATE 7: base-price value (numbers only, no commas) -->
-          <input type="hidden" id="base-price" value="15000">
-
-          <h3 class="booking-section-label">YOUR DETAILS</h3>
-          <div class="booking-form-grid">
-            <div class="booking-field">
-              <label for="book-first-name">Lead Traveler First Name</label>
-              <input type="text" id="book-first-name" name="first_name" placeholder="Ex. Jane" required>
-              <small class="field-error" id="book-first-name-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-last-name">Last Name</label>
-              <input type="text" id="book-last-name" name="last_name" placeholder="Ex. Smith" required>
-              <small class="field-error" id="book-last-name-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-email">Confirmation Email</label>
-              <input type="email" id="book-email" name="email" placeholder="example@gmail.com" required>
-              <small class="field-error" id="book-email-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-phone">Phone Number</label>
-              <input type="tel" id="book-phone" name="phone" placeholder="Ex. 0912345678" required>
-              <small class="field-error" id="book-phone-error"></small>
-            </div>
-          </div>
-
-          <h3 class="booking-section-label">YOUR TRIP</h3>
-          <div class="booking-form-grid">
-            <div class="booking-field">
-              <label for="book-date">When would you like to travel?</label>
-              <input type="date" id="book-date" name="travel_date" required>
-              <small class="field-error" id="book-date-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-travelers">How many travelers?</label>
-              <input type="number" id="book-travelers" name="travelers" min="1" max="20" value="1" required>
-              <small class="field-error" id="book-travelers-error"></small>
-            </div>
-          </div>
-
-          <!-- Estimated Total Summary Box (script.js updates this automatically on open) -->
-          <div class="booking-total-box">
-            <div class="booking-total-breakdown">
-              <span class="total-label">Estimated Total</span>
-              <span class="total-formula" id="book-price-formula">15,000 PHP x 1</span>
-            </div>
-            <div class="booking-total-amount" id="book-total-price">15,000 PHP</div>
-          </div>
-
-          <!-- Terms & Cancellation Policy Agreement -->
-          <div class="booking-terms">
-            <label class="terms-checkbox-label" for="book-terms">
-              <input type="checkbox" id="book-terms" name="agree_terms" required>
-              <span>I agree to the booking terms and cancellation policy.</span>
-            </label>
-            <small class="field-error" id="book-terms-error"></small>
-          </div>
-
-          <!-- Cancel & Confirm Buttons -->
-          <div class="booking-modal-actions">
-            <button type="button" class="btn-modal-cancel" id="cancel-booking-modal">CANCEL</button>
-            <button type="submit" class="btn-modal-confirm">CONFIRM RESERVATION</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <script src="script.js"></script>
+  <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>
 
 </body>
 

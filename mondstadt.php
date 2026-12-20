@@ -1,3 +1,4 @@
+<?php require_once 'includes/auth.php'; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,45 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Freeman&family=Inter:wght@500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=<?= filemtime(__DIR__ . '/style.css') ?>">
 </head>
 
 <body>
 
-  <div class="header-wrapper">
-    <header class="navbar">
-      <a href="mondstadt.php" class="logo">
-        <svg class="brand-icon" viewBox="0 0 44 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <defs>
-            <linearGradient id="forward-icon" x1="0" y1="0" x2="0" y2="30" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#83aae8" />
-              <stop offset="100%" stop-color="#0d3b73" />
-            </linearGradient>
-          </defs>
-          <path d="M2 4.5C2 2.6 4.1 1.5 5.7 2.5L22.5 13C24 13.9 24 16.1 22.5 17L5.7 27.5C4.1 28.5 2 27.4 2 25.5V4.5Z" fill="url(#forward-icon)" />
-          <path d="M18 4.5C18 2.6 20.1 1.5 21.7 2.5L38.5 13C40 13.9 40 16.1 38.5 17L21.7 27.5C20.1 28.5 18 27.4 18 25.5V4.5Z" fill="url(#forward-icon)" />
-        </svg>
-        <span class="brand-text">teyvat<span class="brand-highlight">go</span></span>
-      </a>
-      <nav class="nav-links">
-        <details class="destination-menu">
-          <summary>DESTINATIONS</summary>
-          <div class="destination-dropdown">
-            <a href="mondstadt.php">MONDSTADT</a>
-            <a href="liyue.php">LIYUE</a>
-            <a href="inazuma.php">INAZUMA</a>
-            <a href="sumeru.php">SUMERU</a>
-            <a href="fontaine.php">FONTAINE</a>
-            <a href="natlan.php">NATLAN</a>
-            <a href="snezhnaya.php">SNEZHNAYA</a>
-          </div>
-        </details>
-        <a href="about.php">ABOUT US</a>
-        <a href="bookings.php">MY BOOKINGS</a>
-        <a href="about.php#contact" class="btn-contact">CONTACT</a>
-      </nav>
-    </header>
-  </div>
+  <div class="header-wrapper"><?php require 'includes/navbar.php'; ?></div>
 
   <main>
     <section class="hero-destination">
@@ -318,7 +286,7 @@
         </div>
     </div>
     </section>
-    
+
     <!-- Ready to Explore CTA Banner -->
     <section id="package" class="booking-cta">
     <div class="booking-container">
@@ -331,7 +299,7 @@
             <p>Package code: <span>MOND-01</span></p>
         </div>
 
-        <a href="#book" class="btn-book">BOOK NOW</a>
+        <a href="booking-journey.php?package=MOND-01" class="btn-book">BOOK NOW</a>
         </div>
     </div>
 
@@ -353,7 +321,7 @@
             <div class="faq-answer">
             <p>
                 Light, breathable casual clothing and comfortable walking shoes are ideal
-                for Mondstadt’s mild, breezy plains. Bring a light windbreaker or cardigan 
+                for Mondstadt’s mild, breezy plains. Bring a light windbreaker or cardigan
                 for evening walks near Cider Lake.
             </p>
             </div>
@@ -367,7 +335,7 @@
             <div class="faq-answer">
             <p>
                 Bring a valid travel ID, your MOND-01 booking confirmation, a refillable water
-                bottle, sunglasses, and personal Mora (local currency) for tavern drinks and 
+                bottle, sunglasses, and personal Mora (local currency) for tavern drinks and
                 market souvenirs.
             </p>
             </div>
@@ -381,7 +349,7 @@
             <div class="faq-answer">
             <p>
                 Yes! Mondstadt’s flat lakeside paths, gentle rolling hills around Windrise,
-                and carriage transfers make it one of our most family-friendly tours for 
+                and carriage transfers make it one of our most family-friendly tours for
                 travelers of all ages.
             </p>
             </div>
@@ -394,7 +362,7 @@
             </summary>
             <div class="faq-answer">
             <p>
-               Light to moderate walking (around 2 hours daily) across cobblestone city 
+               Light to moderate walking (around 2 hours daily) across cobblestone city
                plazas and lakeside trails, with horse-drawn carriage transport provided to Windrise.
             </p>
             </div>
@@ -407,7 +375,7 @@
             </summary>
             <div class="faq-answer">
             <p>
-               Yes. You have free time during your second evening at the Cathedral plaza 
+               Yes. You have free time during your second evening at the Cathedral plaza
                and on Day 3 morning to browse local shops or relax at a tavern independently.
             </p>
             </div>
@@ -420,8 +388,8 @@
             </summary>
             <div class="faq-answer">
             <p>
-                Keep noise respectful inside the Cathedral of Mondstadt, never attempt uncertified 
-                wind-gliding (aerial flight) without an official Knights of Favonius (local city guard) 
+                Keep noise respectful inside the Cathedral of Mondstadt, never attempt uncertified
+                wind-gliding (aerial flight) without an official Knights of Favonius (local city guard)
                 license, and stay clear of restricted Dragonspine (snowy mountain region) border trails.
             </p>
             </div>
@@ -511,100 +479,7 @@
     </div>
   </footer>
 
-<!-- Booking Modal (#book) -->
-  <div id="booking-modal" class="modal-overlay" aria-hidden="true" hidden>
-    <div class="booking-modal-card" role="dialog" aria-modal="true" aria-labelledby="booking-modal-heading">
-      <!-- Left Column: Destination Photo & Package Info -->
-      <div class="booking-modal-left">
-        <div class="booking-modal-image">
-          <img src="images/mondstadt-hero.webp" alt="Scenic view of Mondstadt City across Cider Lake">
-        </div>
-        <div class="booking-modal-summary">
-          <h3>MONDSTADT</h3>
-          <p><strong>Duration:</strong> 3 Days / 2 Nights</p>
-          <p><strong>Your Stops:</strong> Cider Lake, Windrise, Cathedral of Mondstadt</p>
-        </div>
-      </div>
-
-      <!-- Right Column: Reservation Form -->
-      <div class="booking-modal-right">
-        <h2 id="booking-modal-heading" class="booking-modal-title">MOND-01 / MONDSTADT</h2>
-
-        <form id="booking-form" action="book.php" method="POST" novalidate>
-          <input type="hidden" name="package_code" value="MOND-01">
-          <input type="hidden" id="base-price" value="12500">
-
-          <h3 class="booking-section-label">YOUR DETAILS</h3>
-          <div class="booking-form-grid">
-            <div class="booking-field">
-              <label for="book-first-name">Lead Traveler First Name</label>
-              <input type="text" id="book-first-name" name="first_name" placeholder="Ex. Jane" required>
-              <small class="field-error" id="book-first-name-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-last-name">Last Name</label>
-              <input type="text" id="book-last-name" name="last_name" placeholder="Ex. Smith" required>
-              <small class="field-error" id="book-last-name-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-email">Confirmation Email</label>
-              <input type="email" id="book-email" name="email" placeholder="example@gmail.com" required>
-              <small class="field-error" id="book-email-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-phone">Phone Number</label>
-              <input type="tel" id="book-phone" name="phone" placeholder="Ex. 0912345678" required>
-              <small class="field-error" id="book-phone-error"></small>
-            </div>
-          </div>
-
-          <h3 class="booking-section-label">YOUR TRIP</h3>
-          <div class="booking-form-grid">
-            <div class="booking-field">
-              <label for="book-date">When would you like to travel?</label>
-              <input type="date" id="book-date" name="travel_date" required>
-              <small class="field-error" id="book-date-error"></small>
-            </div>
-
-            <div class="booking-field">
-              <label for="book-travelers">How many travelers?</label>
-              <input type="number" id="book-travelers" name="travelers" min="1" max="20" value="1" required>
-              <small class="field-error" id="book-travelers-error"></small>
-            </div>
-          </div>
-
-          <!-- Estimated Total Summary Box -->
-          <div class="booking-total-box">
-            <div class="booking-total-breakdown">
-              <span class="total-label">Estimated Total</span>
-              <span class="total-formula" id="book-price-formula">12,500 PHP x 1</span>
-            </div>
-            <div class="booking-total-amount" id="book-total-price">12,500 PHP</div>
-          </div>
-
-          <!-- Terms & Cancellation Policy Agreement -->
-          <div class="booking-terms">
-            <label class="terms-checkbox-label" for="book-terms">
-              <input type="checkbox" id="book-terms" name="agree_terms" required>
-              <span>I agree to the booking terms and cancellation policy.</span>
-            </label>
-            <small class="field-error" id="book-terms-error"></small>
-          </div>
-
-          <!-- Cancel & Confirm Buttons -->
-          <div class="booking-modal-actions">
-            <button type="button" class="btn-modal-cancel" id="cancel-booking-modal">CANCEL</button>
-            <button type="submit" class="btn-modal-confirm">CONFIRM RESERVATION</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <script src="script.js"></script>
+  <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>
 
 </body>
 

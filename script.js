@@ -53,6 +53,7 @@ if (tripCard) {
   const trips = [
     {
       nation: 'mondstadt',
+      code: 'MOND-01',
       heading: 'Mondstadt / MOND-01',
       price: '12,500 PHP per person',
       duration: '3 days / 2 nights',
@@ -63,6 +64,7 @@ if (tripCard) {
     },
     {
       nation: 'liyue',
+      code: 'LIYUE-02',
       heading: 'Liyue / LIYUE-02',
       price: '15,000 PHP per person',
       duration: '4 days / 3 nights',
@@ -73,6 +75,7 @@ if (tripCard) {
     },
     {
       nation: 'inazuma',
+      code: 'INAZ-03',
       heading: 'Inazuma / INAZ-03',
       price: '18,000 PHP per person',
       duration: '4 days / 3 nights',
@@ -83,6 +86,7 @@ if (tripCard) {
     },
     {
       nation: 'sumeru',
+      code: 'SUME-04',
       heading: 'Sumeru / SUME-04',
       price: '14,000 PHP per person',
       duration: '3 days / 3 nights',
@@ -93,6 +97,7 @@ if (tripCard) {
     },
     {
       nation: 'fontaine',
+      code: 'FONT-05',
       heading: 'Fontaine / FONT-05',
       price: '20,000 PHP per person',
       duration: '5 days / 4 nights',
@@ -103,6 +108,7 @@ if (tripCard) {
     },
     {
       nation: 'natlan',
+      code: 'NATL-06',
       heading: 'Natlan / NATL-06',
       price: '16,500 PHP per person',
       duration: '4 days / 3 nights',
@@ -113,6 +119,7 @@ if (tripCard) {
     },
     {
       nation: 'snezhnaya',
+      code: 'SNEZ-07',
       heading: 'Snezhnaya / SNEZ-07',
       price: '22,000 PHP per person',
       duration: '5 days / 4 nights',
@@ -132,6 +139,9 @@ if (tripCard) {
   const tripStops = document.getElementById('trip-stops');
   const tripViewBtn = document.getElementById('trip-view-btn');
   const tripBookBtn = document.getElementById('trip-book-btn');
+  const tripCarousel = document.querySelector('.trip-carousel');
+  const tripGrid = document.getElementById('trip-grid');
+  const tripDotsContainer = document.getElementById('trip-dots');
   const prevBtn = document.getElementById('prev-trip');
   const nextBtn = document.getElementById('next-trip');
   const dots = document.querySelectorAll('.trip-dot');
@@ -149,12 +159,83 @@ if (tripCard) {
     tripDuration.textContent = trip.duration;
     tripStops.textContent = trip.stops;
     tripViewBtn.href = trip.link;
-    tripBookBtn.href = `${trip.link}#book`;
+    tripBookBtn.href = `booking-journey.php?package=${encodeURIComponent(trip.code)}`;
 
     // Function 7: Highlight the pagination dot matching the active trip index
     dots.forEach(function updateDotState(dot, i) {
       dot.classList.toggle('active', i === currentIndex);
     });
+  }
+
+  function createTripCard(trip) {
+    const card = document.createElement('article');
+    card.className = 'trip-card';
+
+    const media = document.createElement('div');
+    media.className = 'trip-media';
+
+    const image = document.createElement('img');
+    image.src = trip.image;
+    image.alt = trip.alt;
+    image.loading = 'lazy';
+    media.appendChild(image);
+
+    const info = document.createElement('div');
+    info.className = 'trip-info';
+
+    const heading = document.createElement('h3');
+    heading.textContent = trip.heading;
+    info.appendChild(heading);
+
+    const specs = document.createElement('div');
+    specs.className = 'trip-specs';
+    [
+      ['Base price:', trip.price],
+      ['Duration:', trip.duration],
+      ['Stops:', trip.stops]
+    ].forEach(function appendTripSpec(spec) {
+      const paragraph = document.createElement('p');
+      const label = document.createElement('strong');
+      label.textContent = `${spec[0]} `;
+      const value = document.createElement('span');
+      value.textContent = spec[1];
+      paragraph.append(label, value);
+      specs.appendChild(paragraph);
+    });
+    info.appendChild(specs);
+
+    const actions = document.createElement('div');
+    actions.className = 'trip-actions';
+    const viewLink = document.createElement('a');
+    viewLink.className = 'btn-trip-view';
+    viewLink.href = trip.link;
+    viewLink.textContent = 'View More';
+    const bookLink = document.createElement('a');
+    bookLink.className = 'btn-trip-book';
+    bookLink.href = `booking-journey.php?package=${encodeURIComponent(trip.code)}`;
+    bookLink.textContent = 'Book Now';
+    actions.append(viewLink, bookLink);
+    info.appendChild(actions);
+
+    card.append(media, info);
+    return card;
+  }
+
+  function showAllTrips() {
+    tripGrid.replaceChildren();
+    trips.forEach(function appendTrip(trip) {
+      tripGrid.appendChild(createTripCard(trip));
+    });
+    tripCarousel.hidden = true;
+    tripDotsContainer.hidden = true;
+    tripGrid.hidden = false;
+  }
+
+  function showTrip(index) {
+    tripGrid.hidden = true;
+    tripCarousel.hidden = false;
+    tripDotsContainer.hidden = false;
+    renderTrip(index);
   }
 
   // Function 8: Move to the previous package in the carousel
@@ -185,7 +266,7 @@ if (tripCard) {
 
     const nation = clickedPill.dataset.filter;
     if (nation === 'all') {
-      renderTrip(0);
+      showAllTrips();
       return;
     }
 
@@ -195,7 +276,7 @@ if (tripCard) {
     });
 
     if (matchedIndex !== -1) {
-      renderTrip(matchedIndex);
+      showTrip(matchedIndex);
     }
   }
 
@@ -211,6 +292,8 @@ if (tripCard) {
   filterPills.forEach(function bindPillListener(pill) {
     pill.addEventListener('click', filterTripsByNation);
   });
+
+  showAllTrips();
 }
 
 /* ===========================
@@ -351,10 +434,9 @@ if (contactForm) {
 }
 
 /* ===========================
-   DESTINATION: BOOKING MODAL
+   BOOKINGS: RESERVATION MODAL
    =========================== */
 
-const bookingModal = document.getElementById('booking-modal');
 const reservationSuccessModal = document.querySelector('.reservation-success-modal');
 
 if (reservationSuccessModal) {
@@ -377,188 +459,488 @@ if (reservationSuccessModal) {
   });
 }
 
-if (bookingModal) {
-  const openBookBtns = document.querySelectorAll('.btn-book');
-  const cancelModalBtn = document.getElementById('cancel-booking-modal');
-  const bookingForm = document.getElementById('booking-form');
+const bookingStatusFilters = document.querySelectorAll('[data-booking-filter]');
 
-  const bookFirstNameInput = document.getElementById('book-first-name');
-  const bookLastNameInput = document.getElementById('book-last-name');
-  const bookEmailInput = document.getElementById('book-email');
-  const bookPhoneInput = document.getElementById('book-phone');
-  const bookDateInput = document.getElementById('book-date');
-  const bookTravelersInput = document.getElementById('book-travelers');
-  const bookTermsCheckbox = document.getElementById('book-terms');
+if (bookingStatusFilters.length > 0) {
+  const bookingCards = document.querySelectorAll('[data-booking-status]');
+  const emptyState = document.querySelector('[data-booking-empty]');
+  const emptyMessage = emptyState.querySelector('[data-booking-empty-message]');
+  const emptyMessages = {
+    upcoming: 'No trips booked yet. Once you make a booking, your upcoming adventures will appear here.',
+    past: 'You do not have any past trips yet.',
+    cancelled: 'You do not have any cancelled trips.'
+  };
 
-  const basePriceInput = document.getElementById('base-price');
-  const priceFormulaDisplay = document.getElementById('book-price-formula');
-  const totalPriceDisplay = document.getElementById('book-total-price');
+  function showBookingStatus(status) {
+    let hasBookings = false;
 
-  const bookFirstNameError = document.getElementById('book-first-name-error');
-  const bookLastNameError = document.getElementById('book-last-name-error');
-  const bookEmailError = document.getElementById('book-email-error');
-  const bookPhoneError = document.getElementById('book-phone-error');
-  const bookDateError = document.getElementById('book-date-error');
-  const bookTravelersError = document.getElementById('book-travelers-error');
-  const bookTermsError = document.getElementById('book-terms-error');
+    bookingCards.forEach(function filterBookingCard(card) {
+      const isVisible = card.dataset.bookingStatus === status;
+      card.hidden = !isVisible;
+      hasBookings = hasBookings || isVisible;
+    });
 
-  // Function 22: Restrict the travel date input so past dates cannot be picked
-  function setMinimumBookingDate() {
-    const todayISO = new Date().toISOString().split('T')[0];
-    bookDateInput.min = todayISO;
+    emptyState.hidden = hasBookings;
+    emptyMessage.textContent = emptyMessages[status];
+    bookingStatusFilters.forEach(function setActiveFilter(filter) {
+      const isActive = filter.dataset.bookingFilter === status;
+      filter.classList.toggle('active', isActive);
+      filter.setAttribute('aria-pressed', String(isActive));
+    });
   }
 
-  // Function 23: Update the price formula ("12,500 PHP x N") and Estimated Total dynamically
-  function updateBookingTotalPrice() {
-    const basePrice = Number(basePriceInput.value) || 12500;
-    const count = Math.max(1, Number(bookTravelersInput.value) || 1);
-    const total = basePrice * count;
-
-    priceFormulaDisplay.textContent = `${basePrice.toLocaleString('en-PH')} PHP x ${count}`;
-    totalPriceDisplay.textContent = `${total.toLocaleString('en-PH')} PHP`;
-  }
-
-  // Function 24: Block wheel or touch scrolling inside the modal from moving the background page
-  function preventBackgroundScroll(event) {
-    if (bookingModal.hidden) return;
-
-    const scrollablePanel = bookingModal.querySelector('.booking-modal-right');
-    const isInsideScrollablePanel = scrollablePanel && scrollablePanel.contains(event.target);
-
-    if (!isInsideScrollablePanel) {
-      event.preventDefault();
-      return;
-    }
-
-    const deltaY = event.deltaY || 0;
-    const atTop = scrollablePanel.scrollTop <= 0 && deltaY < 0;
-    const atBottom =
-      scrollablePanel.scrollTop + scrollablePanel.clientHeight >= scrollablePanel.scrollHeight - 1 &&
-      deltaY > 0;
-
-    if (scrollablePanel.scrollHeight <= scrollablePanel.clientHeight || atTop || atBottom) {
-      event.preventDefault();
-    }
-  }
-
-  // Function 25: Open the booking modal and lock background page scrolling
-  function openBookingModal(event) {
-    if (event) event.preventDefault();
-    setMinimumBookingDate();
-    updateBookingTotalPrice();
-    bookingModal.hidden = false;
-    bookingModal.setAttribute('aria-hidden', 'false');
-    document.documentElement.classList.add('modal-open');
-    document.body.classList.add('modal-open');
-    bookFirstNameInput.focus();
-  }
-
-  // Function 26: Close the booking modal and restore background page scrolling
-  function closeBookingModal() {
-    bookingModal.hidden = true;
-    bookingModal.setAttribute('aria-hidden', 'true');
-    document.documentElement.classList.remove('modal-open');
-    document.body.classList.remove('modal-open');
-  }
-
-  // Function 27: Close modal if the user clicks outside the modal card
-  function handleBackdropClick(event) {
-    if (event.target === bookingModal) {
-      closeBookingModal();
-    }
-  }
-
-  // Function 28: Close modal when the Escape key is pressed
-  function handleEscapeKey(event) {
-    if (event.key === 'Escape' && !bookingModal.hidden) {
-      closeBookingModal();
-    }
-  }
-
-  // Function 29: Validate all booking modal fields before submitting to the database
-  function validateBookingForm() {
-    let isValid = true;
-
-    if (!isValidPersonName(bookFirstNameInput.value)) {
-      setFieldValidationState(bookFirstNameInput, bookFirstNameError, 'Enter a valid first name (letters only).');
-      isValid = false;
-    } else {
-      setFieldValidationState(bookFirstNameInput, bookFirstNameError, '');
-    }
-
-    if (!isValidPersonName(bookLastNameInput.value)) {
-      setFieldValidationState(bookLastNameInput, bookLastNameError, 'Enter a valid last name (letters only).');
-      isValid = false;
-    } else {
-      setFieldValidationState(bookLastNameInput, bookLastNameError, '');
-    }
-
-    if (!isValidEmailFormat(bookEmailInput.value)) {
-      setFieldValidationState(bookEmailInput, bookEmailError, 'Enter a valid email (e.g., example@gmail.com).');
-      isValid = false;
-    } else {
-      setFieldValidationState(bookEmailInput, bookEmailError, '');
-    }
-
-    if (!isValidPhoneNumber(bookPhoneInput.value)) {
-      setFieldValidationState(bookPhoneInput, bookPhoneError, 'Enter a valid mobile number (e.g., 0912345678).');
-      isValid = false;
-    } else {
-      setFieldValidationState(bookPhoneInput, bookPhoneError, '');
-    }
-
-    if (!isTodayOrFutureDate(bookDateInput.value)) {
-      setFieldValidationState(bookDateInput, bookDateError, 'Please choose today or a future date.');
-      isValid = false;
-    } else {
-      setFieldValidationState(bookDateInput, bookDateError, '');
-    }
-
-    const travelersCount = Number(bookTravelersInput.value);
-    if (!Number.isInteger(travelersCount) || travelersCount < 1 || travelersCount > 20) {
-      setFieldValidationState(bookTravelersInput, bookTravelersError, 'Enter 1 to 20 travelers.');
-      isValid = false;
-    } else {
-      setFieldValidationState(bookTravelersInput, bookTravelersError, '');
-    }
-
-    if (!bookTermsCheckbox.checked) {
-      bookTermsError.textContent = 'You must agree to the booking terms and cancellation policy.';
-      isValid = false;
-    } else {
-      bookTermsError.textContent = '';
-    }
-
-    return isValid;
-  }
-
-  // Function 30: Prevent form submission to book.php if validation fails
-  function handleBookingSubmit(event) {
-    if (!validateBookingForm()) {
-      event.preventDefault();
-      return;
-    }
-
-    if (!window.confirm('Are you sure you want to confirm this reservation?')) {
-      event.preventDefault();
-    }
-  }
-
-  // Function 31: Attach click listener to every Book Now button on the page
-  openBookBtns.forEach(function bindBookButton(btn) {
-    btn.addEventListener('click', openBookingModal);
+  bookingStatusFilters.forEach(function bindBookingStatusFilter(filter) {
+    filter.addEventListener('click', function handleBookingStatusFilter() {
+      showBookingStatus(filter.dataset.bookingFilter);
+    });
   });
 
-  cancelModalBtn.addEventListener('click', closeBookingModal);
-  bookingModal.addEventListener('click', handleBackdropClick);
-  bookingModal.addEventListener('wheel', preventBackgroundScroll, { passive: false });
-  bookingModal.addEventListener('touchmove', preventBackgroundScroll, { passive: false });
-  document.addEventListener('keydown', handleEscapeKey);
-  bookTravelersInput.addEventListener('input', updateBookingTotalPrice);
-  bookingForm.addEventListener('submit', handleBookingSubmit);
-
-  // Automatically open modal if redirected from about.php via mondstadt.php#book
-  if (window.location.hash === '#book') {
-    openBookingModal();
-  }
+  showBookingStatus('upcoming');
 }
+
+const headerWrapper = document.querySelector('.header-wrapper');
+if (headerWrapper && 'ResizeObserver' in window) {
+  const syncNavbarHeight = () => {
+    document.documentElement.style.setProperty(
+      '--navbar-height',
+      `${Math.ceil(headerWrapper.getBoundingClientRect().height)}px`
+    );
+  };
+  syncNavbarHeight();
+  new ResizeObserver(syncNavbarHeight).observe(headerWrapper);
+}
+
+/* ===========================
+   PROFILE MENU: WELCOME ALERT
+   =========================== */
+
+(function () {
+  function showWelcomeMessage() {
+    const welcomeEl = document.querySelector('[data-welcome-message]');
+    if (!welcomeEl) return;
+
+    const message = welcomeEl.dataset.welcomeMessage;
+    welcomeEl.remove();
+    if (message) {
+      alert(message);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', showWelcomeMessage);
+  } else {
+    showWelcomeMessage();
+  }
+}());
+
+/* ===========================
+   BOOKING JOURNEY: ESTIMATOR
+   =========================== */
+
+(function () {
+  const form = document.getElementById('booking-trip-form');
+  if (!form) return;
+
+  const travelerInput = document.getElementById('traveler-count');
+  const basePrice = Number(form.dataset.basePrice);
+  const maxTravelers = Number(travelerInput.max);
+  const addonInputs = Array.from(form.querySelectorAll('[data-addon-price]'));
+  const addonLines = document.getElementById('booking-addon-lines');
+  const baseTotal = document.getElementById('booking-base-total');
+  const estimatedTotal = document.getElementById('booking-estimated-total');
+  const numberFormat = new Intl.NumberFormat('en-PH', { maximumFractionDigits: 0 });
+
+  function updateEstimate() {
+    const parsedTravelers = Number.parseInt(travelerInput.value, 10);
+    const travelers = Number.isInteger(parsedTravelers)
+      ? Math.min(maxTravelers, Math.max(1, parsedTravelers))
+      : 1;
+    const selectedAddons = addonInputs.filter(function (input) {
+      return input.checked;
+    });
+    const packageTotal = basePrice * travelers;
+    const addonTotal = selectedAddons.reduce(function (total, input) {
+      return total + Number(input.dataset.addonPrice) * travelers;
+    }, 0);
+
+    baseTotal.textContent = numberFormat.format(packageTotal) + ' PHP';
+    estimatedTotal.textContent = numberFormat.format(packageTotal + addonTotal) + ' PHP';
+    addonLines.replaceChildren();
+
+    if (selectedAddons.length === 0) {
+      const row = document.createElement('div');
+      const label = document.createElement('span');
+      const amount = document.createElement('span');
+      row.className = 'booking-price-line';
+      label.textContent = 'Optional add-ons';
+      amount.textContent = '₱0';
+      row.append(label, amount);
+      addonLines.appendChild(row);
+    } else {
+      selectedAddons.forEach(function (input) {
+        const row = document.createElement('div');
+        const label = document.createElement('span');
+        const amount = document.createElement('span');
+        row.className = 'booking-price-line';
+        label.textContent = input.dataset.addonLabel;
+        amount.textContent = numberFormat.format(Number(input.dataset.addonPrice) * travelers) + ' PHP';
+        row.append(label, amount);
+        addonLines.appendChild(row);
+      });
+    }
+
+    form.querySelector('[data-traveler-adjust="-1"]').disabled = travelers <= 1;
+    form.querySelector('[data-traveler-adjust="1"]').disabled = travelers >= maxTravelers;
+  }
+
+  form.querySelectorAll('[data-traveler-adjust]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const current = Number.parseInt(travelerInput.value, 10) || 1;
+      const adjustment = Number(button.dataset.travelerAdjust);
+      travelerInput.value = String(Math.min(maxTravelers, Math.max(1, current + adjustment)));
+      updateEstimate();
+    });
+  });
+
+  travelerInput.addEventListener('input', updateEstimate);
+  addonInputs.forEach(function (input) {
+    input.addEventListener('change', updateEstimate);
+  });
+  updateEstimate();
+}());
+
+/* ===========================
+   BOOKING JOURNEY: VALIDATION
+   =========================== */
+
+(function () {
+  const form = document.querySelector('.booking-form-panel form');
+  if (!form) return;
+
+  const requiredFields = Array.from(form.querySelectorAll('[required]'));
+  let hasSubmitted = false;
+
+  function getErrorTarget(field) {
+    if (field.type === 'checkbox') {
+      return field.closest('.booking-terms') || field;
+    }
+    return field.closest('.booking-traveler-control') || field;
+  }
+
+  function isFieldValid(field) {
+    if (field.disabled) return true;
+    if (field.type === 'checkbox') return field.checked;
+    if (field.value.trim() === '') return false;
+    return field.checkValidity();
+  }
+
+  function setFieldState(field, valid) {
+    const target = getErrorTarget(field);
+    target.classList.toggle('is-invalid', !valid);
+    field.setAttribute('aria-invalid', valid ? 'false' : 'true');
+  }
+
+  function showSummaryError(message) {
+    let banner = form.querySelector('.booking-client-error');
+    if (!message) {
+      if (banner) banner.remove();
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement('p');
+      banner.className = 'booking-client-error';
+      banner.setAttribute('role', 'alert');
+
+      const travelDateInput = form.querySelector('#travel-date');
+      if (travelDateInput) {
+        travelDateInput.insertAdjacentElement('afterend', banner);
+      } else {
+        form.prepend(banner);
+      }
+    }
+    banner.textContent = message;
+  }
+
+  form.addEventListener('submit', function (event) {
+    hasSubmitted = true;
+    const invalidFields = [];
+    let hasEmpty = false;
+    let hasFormatIssue = false;
+
+    requiredFields.forEach(function (field) {
+      const valid = isFieldValid(field);
+      setFieldState(field, valid);
+      if (!valid) {
+        invalidFields.push(field);
+        const isEmpty = field.type === 'checkbox'
+          ? !field.checked
+          : field.value.trim() === '';
+        if (isEmpty) {
+          hasEmpty = true;
+        } else {
+          hasFormatIssue = true;
+        }
+      }
+    });
+
+    if (invalidFields.length > 0) {
+      event.preventDefault();
+      if (hasEmpty && !hasFormatIssue) {
+        showSummaryError('Please fill out all required fields highlighted in red.');
+      } else {
+        showSummaryError('Please complete or fix all required fields highlighted in red.');
+      }
+      getErrorTarget(invalidFields[0]).scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    } else {
+      showSummaryError('');
+    }
+  });
+
+  function recheckField(field) {
+    if (!hasSubmitted) return;
+    setFieldState(field, isFieldValid(field));
+    if (requiredFields.every(isFieldValid)) {
+      showSummaryError('');
+    }
+  }
+
+  requiredFields.forEach(function (field) {
+    field.addEventListener('input', function () { recheckField(field); });
+    field.addEventListener('change', function () { recheckField(field); });
+  });
+
+  form.querySelectorAll('[data-traveler-adjust]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const travelerInput = document.getElementById('traveler-count');
+      if (travelerInput) recheckField(travelerInput);
+    });
+  });
+}());
+
+/* ===========================
+   BOOKINGS: COUNTDOWN & CONFIRM
+   =========================== */
+
+(function () {
+  const countdowns = Array.from(document.querySelectorAll('[data-seconds-remaining]'));
+  if (countdowns.length === 0) return;
+
+  const startMs = Date.now();
+  const items = countdowns.map(function (el) {
+    return {
+      el: el,
+      initialSeconds: Math.max(0, Number.parseInt(el.dataset.secondsRemaining, 10) || 0)
+    };
+  });
+
+  function formatDuration(totalSeconds) {
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    return [hours, minutes, seconds].map(function (n) {
+      return String(n).padStart(2, '0');
+    }).join(':');
+  }
+
+  function tick() {
+    const elapsedSeconds = Math.floor((Date.now() - startMs) / 1000);
+    let anyActive = false;
+
+    items.forEach(function (item) {
+      const remaining = Math.max(0, item.initialSeconds - elapsedSeconds);
+      if (remaining === 0) {
+        item.el.textContent = 'Deadline passed — refresh to update';
+        item.el.classList.add('is-urgent');
+      } else {
+        anyActive = true;
+        item.el.textContent = formatDuration(remaining) + ' left';
+        item.el.classList.toggle('is-urgent', remaining < 3600);
+      }
+    });
+
+    if (!anyActive) {
+      window.clearInterval(timerId);
+    }
+  }
+
+  tick();
+  const timerId = window.setInterval(tick, 1000);
+}());
+
+(function () {
+  document.querySelectorAll('form[data-confirm-message]').forEach(function (form) {
+    form.addEventListener('submit', function (event) {
+      const message = form.dataset.confirmMessage;
+      if (message && !window.confirm(message)) {
+        event.preventDefault();
+      }
+    });
+  });
+}());
+
+/* ===========================
+   BOOKING JOURNEY: STOP GALLERY & ZOOM LIGHTBOX
+   =========================== */
+
+(function () {
+  const card = document.querySelector('[data-stops-gallery]');
+  if (!card) return;
+
+  let slides = [];
+  try {
+    slides = JSON.parse(card.dataset.stopsGallery || '[]');
+  } catch (error) {
+    return;
+  }
+  if (!Array.isArray(slides) || slides.length === 0) return;
+
+  const carousel = card.querySelector('.booking-media-carousel');
+  const cardImg = card.querySelector('[data-stop-image]');
+  const captionEl = card.querySelector('[data-stop-caption]');
+  const counterEl = card.querySelector('[data-stop-counter]');
+  const prevBtn = card.querySelector('[data-stop-prev]');
+  const nextBtn = card.querySelector('[data-stop-next]');
+  const zoomBtn = card.querySelector('[data-stop-zoom]');
+
+  const lightbox = document.getElementById('booking-image-lightbox');
+  const lightboxStage = document.getElementById('booking-lightbox-stage');
+  const lightboxImg = document.getElementById('booking-lightbox-img');
+  const lightboxCaption = document.getElementById('booking-lightbox-caption');
+  const lightboxCounter = document.getElementById('booking-lightbox-counter');
+  const lightboxPrev = lightbox ? lightbox.querySelector('[data-lightbox-prev]') : null;
+  const lightboxNext = lightbox ? lightbox.querySelector('[data-lightbox-next]') : null;
+  const lightboxClose = lightbox ? lightbox.querySelector('[data-lightbox-close]') : null;
+
+  let currentIndex = 0;
+
+  function resetZoom() {
+    if (!lightboxImg || !lightboxStage) return;
+    lightboxImg.classList.remove('is-zoomed');
+    lightboxStage.classList.remove('is-zoomed');
+    lightboxStage.scrollTop = 0;
+    lightboxStage.scrollLeft = 0;
+  }
+
+  function renderSlide(index) {
+    currentIndex = (index + slides.length) % slides.length;
+    const slide = slides[currentIndex];
+    const counterText = (currentIndex + 1) + ' / ' + slides.length;
+
+    if (cardImg) {
+      cardImg.src = slide.image;
+      cardImg.alt = slide.alt || slide.label;
+    }
+    if (captionEl) captionEl.textContent = slide.label;
+    if (counterEl) counterEl.textContent = counterText;
+    if (zoomBtn) zoomBtn.setAttribute('aria-label', 'Zoom in on ' + slide.label);
+
+    if (lightboxImg) {
+      lightboxImg.src = slide.image;
+      lightboxImg.alt = slide.alt || slide.label;
+    }
+    if (lightboxCaption) lightboxCaption.textContent = slide.label;
+    if (lightboxCounter) lightboxCounter.textContent = counterText;
+
+    resetZoom();
+  }
+
+  function openLightbox() {
+    if (!lightbox || !lightboxImg) return;
+    renderSlide(currentIndex);
+    lightbox.hidden = false;
+    document.body.classList.add('is-lightbox-open');
+    if (lightboxClose) lightboxClose.focus();
+  }
+
+  function closeLightbox() {
+    if (!lightbox || lightbox.hidden) return;
+    resetZoom();
+    lightbox.hidden = true;
+    document.body.classList.remove('is-lightbox-open');
+    if (zoomBtn) zoomBtn.focus();
+  }
+
+  if (slides.length <= 1) {
+    if (prevBtn) prevBtn.hidden = true;
+    if (nextBtn) nextBtn.hidden = true;
+    if (lightboxPrev) lightboxPrev.hidden = true;
+    if (lightboxNext) lightboxNext.hidden = true;
+  }
+
+  if (prevBtn) {
+    prevBtn.addEventListener('click', function () {
+      renderSlide(currentIndex - 1);
+    });
+  }
+  if (nextBtn) {
+    nextBtn.addEventListener('click', function () {
+      renderSlide(currentIndex + 1);
+    });
+  }
+  if (zoomBtn) {
+    zoomBtn.addEventListener('click', openLightbox);
+  }
+
+  if (carousel) {
+    carousel.addEventListener('keydown', function (event) {
+      if (lightbox && !lightbox.hidden) return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        renderSlide(currentIndex - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        renderSlide(currentIndex + 1);
+      }
+    });
+  }
+
+  if (lightboxPrev) {
+    lightboxPrev.addEventListener('click', function () {
+      renderSlide(currentIndex - 1);
+    });
+  }
+  if (lightboxNext) {
+    lightboxNext.addEventListener('click', function () {
+      renderSlide(currentIndex + 1);
+    });
+  }
+  if (lightboxClose) {
+    lightboxClose.addEventListener('click', closeLightbox);
+  }
+  if (lightboxImg) {
+    lightboxImg.addEventListener('click', function (event) {
+      event.stopPropagation();
+      const zoomed = lightboxImg.classList.toggle('is-zoomed');
+      if (lightboxStage) {
+        lightboxStage.classList.toggle('is-zoomed', zoomed);
+        if (!zoomed) {
+          lightboxStage.scrollTop = 0;
+          lightboxStage.scrollLeft = 0;
+        }
+      }
+    });
+  }
+  if (lightbox) {
+    lightbox.addEventListener('click', function (event) {
+      if (event.target === lightbox || event.target === lightboxStage) {
+        closeLightbox();
+      }
+    });
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (!lightbox || lightbox.hidden) return;
+    if (event.key === 'Escape') {
+      closeLightbox();
+    } else if (event.key === 'ArrowLeft') {
+      renderSlide(currentIndex - 1);
+    } else if (event.key === 'ArrowRight') {
+      renderSlide(currentIndex + 1);
+    }
+  });
+
+  renderSlide(0);
+}());
