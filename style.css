@@ -3924,7 +3924,19 @@ html:has(.header-wrapper) #contact {
 }
 
 #trip-grid .trip-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.65rem;
   margin-top: auto;
+}
+
+#trip-grid .btn-trip-view,
+#trip-grid .btn-trip-book {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.65rem 0.75rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 /* ===========================
