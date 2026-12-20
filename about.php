@@ -184,7 +184,6 @@ foreach ($pkgStmt->fetchAll() as $row) {
 
         <form class="contact-form" action="inquire.php" method="post" novalidate>
           <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-          <p>Availability: <span id="trip-availability">Checking...</span></p>
           <div class="form-grid">
             <div class="form-group">
               <label for="first-name">First Name</label>
