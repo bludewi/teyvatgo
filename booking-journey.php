@@ -1,6 +1,13 @@
 <?php
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/includes/auth.php';
+
+$requestedPackage = is_string($_GET['package'] ?? null) ? strtoupper(trim($_GET['package'])) : '';
+$returnTo = $requestedPackage !== ''
+    ? 'booking-journey.php?package=' . $requestedPackage
+    : 'about.php';
+require_customer($returnTo);
+
 require_once __DIR__ . '/includes/booking-inventory.php';
 release_expired_pending_bookings($pdo);
 
