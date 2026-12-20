@@ -18,6 +18,8 @@ foreach ($pkgStmt->fetchAll() as $row) {
         'available_slots' => (int)$row['available_slots']
     ];
 }
+$mondSlots = $packageCatalog['MOND-01']['available_slots'] ?? 0;
+$mondAvailable = $mondSlots > 0;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -131,9 +133,20 @@ foreach ($pkgStmt->fetchAll() as $row) {
                 <p>Stops: <span id="trip-stops">Cider Lake, Windrise, Cathedral</span></p>
               </div>
 
+              <div class="trip-slots-row">
+                <span class="trip-slots-badge <?= $mondAvailable ? 'is-available' : 'is-sold-out' ?>" id="trip-slots">
+                  <?= $mondAvailable ? htmlspecialchars((string)$mondSlots, ENT_QUOTES, 'UTF-8') . ' slots left' : 'Fully booked' ?>
+                </span>
+              </div>
+
               <div class="trip-actions">
                 <a href="mondstadt.php" id="trip-view-btn" class="btn-trip-view">View More</a>
-                <a href="booking-journey.php?package=MOND-01" id="trip-book-btn" class="btn-trip-book">Book Now</a>
+                <a href="booking-journey.php?package=MOND-01"
+                   id="trip-book-btn"
+                   class="btn-trip-book<?= $mondAvailable ? '' : ' is-disabled' ?>"
+                   <?= $mondAvailable ? '' : 'aria-disabled="true" tabindex="-1"' ?>>
+                  <?= $mondAvailable ? 'Book Now' : 'Fully Booked' ?>
+                </a>
               </div>
             </div>
           </article>
@@ -321,5 +334,83 @@ foreach ($pkgStmt->fetchAll() as $row) {
 </script>
 
   <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>
+
+<script>
+  (function syncSlotBadgesOnce() {
+    const catalog = window.TEYVAT_PACKAGE_CATALOG || {};
+
+    const getCodeFromHref = (el) => {
+      if (!el) return '';
+      const match = (el.getAttribute('href') || '').match(/package=([^&]+)/i);
+      return match ? decodeURIComponent(match[1]) : '';
+    };
+
+    const applyAvailability = (badge, bookBtn, slots) => {
+      const available = slots > 0;
+      if (badge) {
+        badge.textContent = available ? `${slots} slots left` : 'Fully booked';
+        badge.classList.toggle('is-available', available);
+        badge.classList.toggle('is-sold-out', !available);
+      }
+      if (bookBtn) {
+        bookBtn.textContent = available ? 'Book Now' : 'Fully Booked';
+        bookBtn.classList.toggle('is-disabled', !available);
+        if (available) {
+          bookBtn.removeAttribute('aria-disabled');
+          bookBtn.removeAttribute('tabindex');
+        } else {
+          bookBtn.setAttribute('aria-disabled', 'true');
+          bookBtn.setAttribute('tabindex', '-1');
+        }
+      }
+    };
+
+    const syncAll = () => {
+      const bookBtn = document.getElementById('trip-book-btn');
+      const badge = document.getElementById('trip-slots');
+      if (bookBtn || badge) {
+        const code = getCodeFromHref(bookBtn) || 'MOND-01';
+        const slots = Number(catalog[code]?.available_slots ?? 0);
+        applyAvailability(badge, bookBtn, slots);
+      }
+
+      document.querySelectorAll('#trip-grid .trip-card').forEach((card) => {
+        const cardBookBtn = card.querySelector('.btn-trip-book, a[href*="package="]');
+        const code = getCodeFromHref(cardBookBtn);
+        const slots = Number(catalog[code]?.available_slots ?? 0);
+        const actions = card.querySelector('.trip-actions');
+        if (!actions) return;
+
+        let row = card.querySelector('.trip-slots-row');
+        if (!row) {
+          row = document.createElement('div');
+          row.className = 'trip-slots-row';
+          const span = document.createElement('span');
+          span.className = 'trip-slots-badge';
+          row.appendChild(span);
+          actions.parentNode.insertBefore(row, actions);
+        }
+        applyAvailability(row.querySelector('.trip-slots-badge'), cardBookBtn, slots);
+      });
+    };
+
+    document.addEventListener('click', (e) => {
+      const disabledBtn = e.target.closest('.btn-trip-book.is-disabled');
+      if (disabledBtn) {
+        e.preventDefault();
+        return;
+      }
+      if (e.target.closest('.filter-pill, .carousel-arrow, .trip-dot')) {
+        requestAnimationFrame(syncAll);
+      }
+    });
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', syncAll, { once: true });
+    } else {
+      syncAll();
+    }
+  })();
+</script>
 </body>
 </html>

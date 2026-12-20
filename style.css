@@ -15,7 +15,9 @@ html {
   scroll-behavior: smooth;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -1224,7 +1226,7 @@ main {
 }
 
 .trip-specs {
-  margin-bottom: 1.85rem;
+  margin-bottom: 0.35rem;
 }
 
 .trip-specs p {
@@ -1237,6 +1239,39 @@ main {
 
 .trip-specs span {
   color: #164984;
+}
+
+/* Slot availability badge — placed directly above .trip-actions */
+.trip-slots-row {
+  margin: 0.85rem 0 1.1rem;
+  display: flex;
+  align-items: center;
+}
+
+.trip-slots-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  padding: 0.32rem 0.85rem;
+  border-radius: 9999px;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.trip-slots-badge.is-available {
+  background-color: #d7f5e3;
+  color: #136f3a;
+  border: 1px solid #8fd8ae;
+}
+
+.trip-slots-badge.is-sold-out {
+  background-color: #ffe0e0;
+  color: #a61b1b;
+  border: 1px solid #f2a6a6;
 }
 
 .trip-actions {
@@ -1257,7 +1292,7 @@ main {
   text-decoration: none;
   text-align: center;
   color: var(--color-white);
-  transition: background-color 0.2s ease, transform 0.15s ease;
+  transition: background-color 0.2s ease, transform 0.15s ease, opacity 0.2s ease;
 }
 
 .btn-trip-view {
@@ -1276,6 +1311,17 @@ main {
 .btn-trip-book:hover {
   background-color: var(--color-primary-hover);
   transform: translateY(-2px);
+}
+
+/* Dimmed / disabled Book Now button when sold out */
+.btn-trip-book.is-disabled,
+.btn-trip-book[aria-disabled="true"] {
+  opacity: 0.42 !important;
+  cursor: not-allowed !important;
+  pointer-events: none !important;
+  filter: grayscale(0.55);
+  box-shadow: none;
+  transform: none;
 }
 
 .booking-modal-open {
