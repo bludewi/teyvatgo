@@ -1,0 +1,328 @@
+.director-page {
+  max-width: 88rem;
+  margin: 0 auto;
+  padding: 2rem clamp(1rem, 3vw, 2rem) 4rem;
+  color: #172033;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.director-page * {
+  font-family: inherit;
+}
+
+.director-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.director-heading h1 {
+  margin: 0;
+  color: #053264;
+  font-size: clamp(1.7rem, 4vw, 2.3rem);
+  font-weight: 800;
+}
+
+.director-heading p {
+  margin: 0.4rem 0 0;
+  color: #64748b;
+}
+
+.director-card {
+  margin-bottom: 1.5rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid #dbe3ee;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 0.4rem 1.25rem rgba(5, 50, 100, 0.06);
+}
+
+.director-card h2 {
+  margin: 0 0 1rem;
+  color: #053264;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.director-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.director-kpi {
+  min-height: 7rem;
+  padding: 1.15rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 0.4rem 1.25rem rgba(5, 50, 100, 0.06);
+}
+
+.director-kpi span {
+  display: block;
+  color: #64748b;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.director-kpi strong {
+  display: block;
+  margin-top: 0.55rem;
+  color: #053264;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.director-filters,
+.director-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.director-field label {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: #334155;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Exclude checkboxes so they stay minimalist and normal-sized */
+.director-field input:not([type="checkbox"]),
+.director-field select {
+  width: 100%;
+  min-height: 2.7rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.45rem;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+}
+
+.director-field input:not([type="checkbox"]):focus-visible,
+.director-field select:focus-visible {
+  outline: 2px solid #6791d4;
+  outline-offset: 2px;
+}
+
+/* Minimalist checkbox styling (Create Package & Table) */
+.director-field input[type="checkbox"],
+.director-table input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  min-height: unset;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  border-radius: 0.25rem;
+  accent-color: #053264;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Keep checkbox and its label neatly side by side in forms */
+.director-field label:has(input[type="checkbox"]),
+.director-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.7rem;
+  margin-bottom: 0;
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.director-button {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 1rem;
+  border: 1px solid #053264;
+  border-radius: 0.45rem;
+  background: #053264;
+  color: #fff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.director-button:hover {
+  background: #084487;
+}
+
+.director-button-secondary {
+  background: #fff;
+  color: #053264;
+}
+
+.director-button-secondary:hover {
+  background: #eef4fc;
+}
+
+.director-button-danger {
+  border-color: #9f1d17;
+  background: #9f1d17;
+}
+
+.director-button-danger:hover {
+  background: #7f1712;
+}
+
+.director-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.director-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.director-table th,
+.director-table td {
+  padding: 0.8rem 0.65rem;
+  border-bottom: 1px solid #e2e8f0;
+  vertical-align: middle;
+}
+
+.director-table th {
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.director-table td {
+  color: #1e293b;
+  font-size: 0.86rem;
+}
+
+.director-table form {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+  align-items: center;
+  margin: 0;
+}
+
+/* Keep table text/number inputs compact and clean */
+.director-table select,
+.director-table input:not([type="checkbox"]) {
+  min-height: 2.3rem;
+  width: 100%;
+  max-width: 10.5rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+}
+
+/* Keep Save & Delete buttons sitting right beside each other in ACTIONS */
+.director-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+}
+
+.director-actions .director-button {
+  min-height: 2.25rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8rem;
+}
+
+.director-status {
+  display: inline-block;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: #e8eef8;
+  color: #053264;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.director-status-pending {
+  background: #fff1cc;
+  color: #7a4c00;
+}
+
+.director-status-cancelled,
+.director-status-expired {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.director-alert {
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.6rem;
+  background: #e7f6ec;
+  color: #166534;
+  font-weight: 600;
+}
+
+.director-alert-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.director-inline {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+
+.director-empty {
+  padding: 1.5rem;
+  color: #64748b;
+  text-align: center;
+}
+
+.director-pagination-note {
+  margin: 0.85rem 0 0;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 900px) {
+  .director-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .director-filters,
+  .director-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .director-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .director-kpis,
+  .director-filters,
+  .director-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
