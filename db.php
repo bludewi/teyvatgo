@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/auth.php';
 $host = 'localhost';
 $dbname = 'teyvatgo_db';
 $username = 'root';
-$password = 'Kunitsu1108*';
+$password = '';
 
 try {
     $pdo = new PDO(
