@@ -671,7 +671,7 @@ $travelDateDisplay = $travelDate !== ''
         <p>Duration: <?= htmlspecialchars($package['duration'], ENT_QUOTES, 'UTF-8') ?></p>
         <p>Your Stops: <?= htmlspecialchars($package['stops'], ENT_QUOTES, 'UTF-8') ?></p>
 
-        <?php if ($step !== 'trip'): ?>
+        <?php if ($step === 'travelers'): ?>
           <section class="booking-trip-summary">
             <h2>YOUR TRIP</h2>
             <p>Travel Date<br><span><?= htmlspecialchars($travelDateDisplay, ENT_QUOTES, 'UTF-8') ?></span></p>
