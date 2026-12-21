@@ -474,6 +474,12 @@ $today = date('Y-m-d');
       box-shadow: 0 6px 20px rgba(5, 50, 100, 0.06);
     }
 
+    /* Ensure hidden attribute always wins over !important display rule */
+    .bookings-page .booking-card[hidden],
+    .bookings-page .booking-empty[hidden] {
+      display: none !important;
+    }
+
     .bookings-page .booking-card-header {
       display: flex;
       align-items: flex-start;
@@ -1115,6 +1121,46 @@ $today = date('Y-m-d');
           reindex();
         });
       });
+
+      const filters = document.querySelectorAll('[data-booking-filter]');
+      const cards = document.querySelectorAll('[data-booking-status]');
+      const emptyState = document.querySelector('[data-booking-empty]');
+      const emptyMessage = emptyState ? emptyState.querySelector('[data-booking-empty-message]') : null;
+
+      if (filters.length && emptyState && emptyMessage) {
+        const emptyMessages = {
+          upcoming: 'No trips booked yet. Once you make a booking, your upcoming adventures will appear here.',
+          past: 'You do not have any past trips yet.',
+          cancelled: 'You do not have any cancelled trips.'
+        };
+
+        function showStatus(status) {
+          let hasVisible = false;
+
+          cards.forEach(function (card) {
+            const isMatch = card.dataset.bookingStatus === status;
+            card.hidden = !isMatch;
+            if (isMatch) hasVisible = true;
+          });
+
+          emptyState.hidden = hasVisible;
+          emptyMessage.textContent = emptyMessages[status] || emptyMessages.upcoming;
+
+          filters.forEach(function (btn) {
+            const active = btn.dataset.bookingFilter === status;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', String(active));
+          });
+        }
+
+        filters.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            showStatus(btn.dataset.bookingFilter);
+          });
+        });
+
+        showStatus('upcoming');
+      }
     }());
   </script>
   <script src="script.js?v=<?= filemtime(__DIR__ . '/script.js') ?>"></script>
