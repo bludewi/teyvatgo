@@ -29,22 +29,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Enter a valid email address and password.';
         } else {
             $stmt = $pdo->prepare("
-                SELECT user_id, full_name, password_hash, role
+                SELECT user_id, full_name, password_hash, role, assigned_nation
                 FROM users
-                WHERE email = :email AND role IN ('customer', 'Director')
+                WHERE email = :email AND role IN ('customer', 'Director', 'Staff')
                 LIMIT 1
             ");
             $stmt->execute([':email' => $email]);
             $user = $stmt->fetch();
 
+            $isPortalRole = $user && in_array($user['role'], ['Director', 'Staff'], true);
+
             if (!$user || !password_verify($password, $user['password_hash'])) {
                 $error = 'Email or password is incorrect.';
-            } elseif ($isDirectorLogin && $user['role'] !== 'Director') {
-                $error = 'This sign-in is for Director accounts.';
+            } elseif ($isDirectorLogin && !$isPortalRole) {
+                $error = 'This sign-in is for Director and Staff accounts.';
             } else {
                 start_role_session($user, $user['role']);
                 $_SESSION['welcome_message'] = 'Welcome back, ' . $user['full_name'] . '!';
-                header('Location: ' . ($user['role'] === 'Director' ? 'director-dashboard.php' : $returnTo));
+                header('Location: ' . ($isPortalRole ? 'director-dashboard.php' : $returnTo));
                 exit;
             }
         }
@@ -75,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <h1 id="login-heading"><?= $isDirectorLogin ? 'Director Login' : 'Login' ?></h1>
     <p class="login-intro">
       <?= $isDirectorLogin
-        ? 'Sign in with your Director account to access the management portal.'
+        ? 'Sign in with your Director or Staff account to access the management portal.'
         : 'Welcome back! Log in to continue to your Teyvat Go account.' ?>
     </p>
     <?php if ($error !== ''): ?>
@@ -102,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <p class="login-register-link">Customer? <a href="login.php">Use the customer login.</a></p>
     <?php else: ?>
       <p class="login-register-link">Are you new to Teyvat Go? <a href="register.php?return_to=<?= rawurlencode($returnTo) ?>">Create an account.</a></p>
-      <p class="login-register-link">Director? <a href="login.php?role=director">Sign in to the management portal.</a></p>
+      <p class="login-register-link">Director or Staff? <a href="login.php?role=director">Sign in to the management portal.</a></p>
     <?php endif; ?>
     </section>
   </main>

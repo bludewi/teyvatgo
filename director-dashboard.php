@@ -6,6 +6,8 @@ require_once __DIR__ . '/includes/director-actions.php';
 require_director();
 release_expired_pending_bookings($pdo);
 
+$assignedNation = current_assigned_nation();
+
 $search = $_GET['q'] ?? '';
 $search = is_string($search) ? trim(substr($search, 0, 100)) : '';
 $statusFilter = $_GET['status'] ?? '';
@@ -15,7 +17,15 @@ if (!is_string($statusFilter) || !in_array($statusFilter, $allowedStatuses, true
 }
 $packageFilter = $_GET['package'] ?? '';
 $packageFilter = is_string($packageFilter) ? trim($packageFilter) : '';
-$packageCodes = $pdo->query('SELECT package_code FROM packages ORDER BY package_code')->fetchAll(PDO::FETCH_COLUMN);
+
+if ($assignedNation !== null) {
+    $pkgStmt = $pdo->prepare('SELECT package_code FROM packages WHERE nation_name = :nation ORDER BY package_code');
+    $pkgStmt->execute([':nation' => $assignedNation]);
+    $packageCodes = $pkgStmt->fetchAll(PDO::FETCH_COLUMN);
+} else {
+    $packageCodes = $pdo->query('SELECT package_code FROM packages ORDER BY package_code')->fetchAll(PDO::FETCH_COLUMN);
+}
+
 if ($packageFilter !== '' && !in_array($packageFilter, $packageCodes, true)) {
     $packageFilter = '';
 }
@@ -47,6 +57,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['director_flash'] = ['type' => 'error', 'text' => 'Invalid booking update.'];
         } else {
             try {
+                if ($assignedNation !== null) {
+                    $ownerCheck = $pdo->prepare("
+                        SELECT p.nation_name
+                        FROM bookings b
+                        JOIN packages p ON p.package_code = b.package_code
+                        WHERE b.booking_id = :booking_id
+                        LIMIT 1
+                    ");
+                    $ownerCheck->execute([':booking_id' => $bookingId]);
+                    $bookingNation = $ownerCheck->fetchColumn();
+                    if ($bookingNation !== $assignedNation) {
+                        throw new DomainException('You can only manage bookings assigned to your nation.');
+                    }
+                }
                 director_set_booking_status($pdo, $bookingId, $newStatus);
                 $_SESSION['director_flash'] = ['type' => 'success', 'text' => 'Booking status updated.'];
             } catch (DomainException $exception) {
@@ -59,18 +83,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$metrics = $pdo->query("
-    SELECT
-        COUNT(*) AS total_bookings,
-        COALESCE(SUM(booking_status = 'Pending'), 0) AS pending_bookings,
-        COALESCE(SUM(booking_status = 'Confirmed'), 0) AS confirmed_bookings,
-        COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND booking_status = 'Confirmed' THEN total_price ELSE 0 END), 0) AS total_revenue
-    FROM bookings
-")->fetch();
-$metrics['active_packages'] = (int)$pdo->query('SELECT COUNT(*) FROM packages WHERE is_active = 1')->fetchColumn();
+if ($assignedNation !== null) {
+    $metricsStmt = $pdo->prepare("
+        SELECT
+            COUNT(*) AS total_bookings,
+            COALESCE(SUM(b.booking_status = 'Pending'), 0) AS pending_bookings,
+            COALESCE(SUM(b.booking_status = 'Confirmed'), 0) AS confirmed_bookings,
+            COALESCE(SUM(CASE WHEN b.payment_status = 'Paid' AND b.booking_status = 'Confirmed' THEN b.total_price ELSE 0 END), 0) AS total_revenue
+        FROM bookings b
+        JOIN packages p ON p.package_code = b.package_code
+        WHERE p.nation_name = :nation
+    ");
+    $metricsStmt->execute([':nation' => $assignedNation]);
+    $metrics = $metricsStmt->fetch();
+
+    $activePkgStmt = $pdo->prepare('SELECT COUNT(*) FROM packages WHERE is_active = 1 AND nation_name = :nation');
+    $activePkgStmt->execute([':nation' => $assignedNation]);
+    $metrics['active_packages'] = (int)$activePkgStmt->fetchColumn();
+} else {
+    $metrics = $pdo->query("
+        SELECT
+            COUNT(*) AS total_bookings,
+            COALESCE(SUM(booking_status = 'Pending'), 0) AS pending_bookings,
+            COALESCE(SUM(booking_status = 'Confirmed'), 0) AS confirmed_bookings,
+            COALESCE(SUM(CASE WHEN payment_status = 'Paid' AND booking_status = 'Confirmed' THEN total_price ELSE 0 END), 0) AS total_revenue
+        FROM bookings
+    ")->fetch();
+    $metrics['active_packages'] = (int)$pdo->query('SELECT COUNT(*) FROM packages WHERE is_active = 1')->fetchColumn();
+}
 
 $conditions = [];
 $parameters = [];
+if ($assignedNation !== null) {
+    $conditions[] = 'p.nation_name = :assigned_nation';
+    $parameters[':assigned_nation'] = $assignedNation;
+}
 if ($search !== '') {
     $conditions[] = "(
         COALESCE(b.booking_reference, '') LIKE :search_reference ESCAPE '!'
@@ -144,7 +191,7 @@ $statusClass = [
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Director Dashboard | Teyvat Go</title>
+  <title><?= $assignedNation !== null ? htmlspecialchars($assignedNation, ENT_QUOTES, 'UTF-8') . ' Staff Dashboard' : 'Director Dashboard' ?> | Teyvat Go</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Freeman&family=Inter:wght@400;500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
@@ -156,8 +203,8 @@ $statusClass = [
   <main class="director-page">
     <header class="director-heading">
       <div>
-        <h1>Director Dashboard</h1>
-        <p>Welcome, <?= htmlspecialchars($_SESSION['full_name'], ENT_QUOTES, 'UTF-8') ?>. Review reservations and agency performance.</p>
+        <h1><?= $assignedNation !== null ? htmlspecialchars($assignedNation, ENT_QUOTES, 'UTF-8') . ' Operations Dashboard' : 'Director Dashboard' ?></h1>
+        <p>Welcome, <?= htmlspecialchars($_SESSION['full_name'], ENT_QUOTES, 'UTF-8') ?>. <?= $assignedNation !== null ? 'Review reservations assigned to ' . htmlspecialchars($assignedNation, ENT_QUOTES, 'UTF-8') . '.' : 'Review reservations and agency performance.' ?></p>
       </div>
       <a class="director-button director-button-secondary" href="director-packages.php">Manage Packages &amp; Slots</a>
     </header>

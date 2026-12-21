@@ -6,6 +6,8 @@ require_once __DIR__ . '/includes/director-actions.php';
 require_director();
 release_expired_pending_bookings($pdo);
 
+$assignedNation = current_assigned_nation();
+
 $flash = $_SESSION['director_flash'] ?? null;
 unset($_SESSION['director_flash']);
 $formError = '';
@@ -19,6 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $packageCode = is_string($packageCode) ? strtoupper(trim($packageCode)) : '';
         $nationName = $_POST['nation_name'] ?? '';
         $nationName = is_string($nationName) ? trim($nationName) : '';
+        if ($assignedNation !== null) {
+            $nationName = $assignedNation;
+        }
         $duration = $_POST['duration'] ?? '';
         $duration = is_string($duration) ? trim($duration) : '';
         $priceInput = $_POST['base_price'] ?? '';
@@ -48,6 +53,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $formError = 'Enter valid package details and ensure available slots do not exceed total capacity.';
         } else {
             try {
+                if ($assignedNation !== null && in_array($action, ['update', 'delete'], true)) {
+                    $ownerCheck = $pdo->prepare('SELECT nation_name FROM packages WHERE package_code = :package_code LIMIT 1');
+                    $ownerCheck->execute([':package_code' => $packageCode]);
+                    $packageNation = $ownerCheck->fetchColumn();
+                    if ($packageNation !== $assignedNation) {
+                        throw new DomainException('You can only manage packages assigned to your nation.');
+                    }
+                }
+
                 if ($action === 'create') {
                     $pdo->beginTransaction();
                     $insertPackage = $pdo->prepare("
@@ -187,21 +201,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$packages = $pdo->query("
-    SELECT p.package_code, p.nation_name, p.duration, p.base_price, p.is_active,
-           i.total_slots, i.available_slots,
-           (SELECT COUNT(*) FROM bookings b WHERE b.package_code = p.package_code) AS booking_count
-    FROM packages p
-    JOIN package_inventory i ON i.package_code = p.package_code
-    ORDER BY p.nation_name, p.package_code
-")->fetchAll();
+if ($assignedNation !== null) {
+    $packagesStmt = $pdo->prepare("
+        SELECT p.package_code, p.nation_name, p.duration, p.base_price, p.is_active,
+               i.total_slots, i.available_slots,
+               (SELECT COUNT(*) FROM bookings b WHERE b.package_code = p.package_code) AS booking_count
+        FROM packages p
+        JOIN package_inventory i ON i.package_code = p.package_code
+        WHERE p.nation_name = :nation
+        ORDER BY p.nation_name, p.package_code
+    ");
+    $packagesStmt->execute([':nation' => $assignedNation]);
+    $packages = $packagesStmt->fetchAll();
+} else {
+    $packages = $pdo->query("
+        SELECT p.package_code, p.nation_name, p.duration, p.base_price, p.is_active,
+               i.total_slots, i.available_slots,
+               (SELECT COUNT(*) FROM bookings b WHERE b.package_code = p.package_code) AS booking_count
+        FROM packages p
+        JOIN package_inventory i ON i.package_code = p.package_code
+        ORDER BY p.nation_name, p.package_code
+    ")->fetchAll();
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Packages &amp; Slots | Teyvat Go Director</title>
+  <title>Packages &amp; Slots | Teyvat Go <?= $assignedNation !== null ? htmlspecialchars($assignedNation, ENT_QUOTES, 'UTF-8') : 'Director' ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Freeman&family=Inter:wght@400;500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
@@ -214,7 +242,7 @@ $packages = $pdo->query("
     <header class="director-heading">
       <div>
         <h1>Tour Packages &amp; Slot Inventory</h1>
-        <p>Create, update, and remove packages and shared capacity.</p>
+        <p><?= $assignedNation !== null ? 'Create, update, and manage packages for ' . htmlspecialchars($assignedNation, ENT_QUOTES, 'UTF-8') . '.' : 'Create, update, and remove packages and shared capacity.' ?></p>
       </div>
       <a class="director-button director-button-secondary" href="director-dashboard.php">Back to Dashboard</a>
     </header>
@@ -231,7 +259,10 @@ $packages = $pdo->query("
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="action" value="create">
         <div class="director-field"><label for="new-code">Package Code</label><input id="new-code" name="package_code" maxlength="20" pattern="[A-Z0-9-]{2,20}" required></div>
-        <div class="director-field"><label for="new-nation">Nation</label><input id="new-nation" name="nation_name" maxlength="50" required></div>
+        <div class="director-field">
+          <label for="new-nation">Nation</label>
+          <input id="new-nation" name="nation_name" maxlength="50" value="<?= $assignedNation !== null ? htmlspecialchars($assignedNation, ENT_QUOTES, 'UTF-8') : '' ?>" <?= $assignedNation !== null ? 'readonly' : '' ?> required>
+        </div>
         <div class="director-field"><label for="new-duration">Duration</label><input id="new-duration" name="duration" maxlength="50" required></div>
         <div class="director-field"><label for="new-price">Base Price (PHP)</label><input id="new-price" name="base_price" type="number" min="0.01" step="0.01" required></div>
         <div class="director-field"><label for="new-total-slots">Total Slots</label><input id="new-total-slots" name="total_slots" type="number" min="1" max="65535" required></div>
@@ -274,7 +305,7 @@ $packages = $pdo->query("
                   <div style="font-size: 0.74rem; color: #64748b; margin-top: 0.2rem;"><?= (int)$package['booking_count'] ?> booking records</div>
                 </td>
                 <td>
-                  <input form="<?= $formId ?>" name="nation_name" maxlength="50" value="<?= htmlspecialchars($package['nation_name'], ENT_QUOTES, 'UTF-8') ?>" required>
+                  <input form="<?= $formId ?>" name="nation_name" maxlength="50" value="<?= htmlspecialchars($package['nation_name'], ENT_QUOTES, 'UTF-8') ?>" <?= $assignedNation !== null ? 'readonly' : '' ?> required>
                 </td>
                 <td>
                   <input form="<?= $formId ?>" name="duration" maxlength="50" value="<?= htmlspecialchars($package['duration'], ENT_QUOTES, 'UTF-8') ?>" required>

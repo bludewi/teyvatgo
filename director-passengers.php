@@ -6,6 +6,8 @@ require_once __DIR__ . '/includes/director-actions.php';
 require_director();
 release_expired_pending_bookings($pdo);
 
+$assignedNation = current_assigned_nation();
+
 $flash = $_SESSION['director_flash'] ?? null;
 unset($_SESSION['director_flash']);
 $search = $_GET['q'] ?? '';
@@ -35,6 +37,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if ($passengerId === false || $passengerId < 1) {
                 throw new DomainException('Invalid passenger record.');
+            }
+            if ($assignedNation !== null) {
+                $ownerCheck = $pdo->prepare("
+                    SELECT p.nation_name
+                    FROM booking_passengers bp
+                    JOIN bookings b ON b.booking_id = bp.booking_id
+                    JOIN packages p ON p.package_code = b.package_code
+                    WHERE bp.passenger_id = :passenger_id
+                    LIMIT 1
+                ");
+                $ownerCheck->execute([':passenger_id' => $passengerId]);
+                $passengerNation = $ownerCheck->fetchColumn();
+                if ($passengerNation !== $assignedNation) {
+                    throw new DomainException('You can only manage passenger records assigned to your nation.');
+                }
             }
             if ($action === 'update') {
                 $firstName = $_POST['first_name'] ?? '';
@@ -69,6 +86,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $conditions = [];
 $parameters = [];
+if ($assignedNation !== null) {
+    $conditions[] = 'p.nation_name = :assigned_nation';
+    $parameters[':assigned_nation'] = $assignedNation;
+}
 if ($search !== '') {
     $conditions[] = "(
         bp.first_name LIKE :search_first_name ESCAPE '!'
@@ -126,7 +147,7 @@ $passengers = $passengerStatement->fetchAll();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Passenger Records | Teyvat Go Director</title>
+  <title>Passenger Records | Teyvat Go <?= $assignedNation !== null ? htmlspecialchars($assignedNation, ENT_QUOTES, 'UTF-8') : 'Director' ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&family=Freeman&family=Inter:wght@400;500;600;700;800&family=Roboto+Slab:wght@900&display=swap" rel="stylesheet">
@@ -139,7 +160,7 @@ $passengers = $passengerStatement->fetchAll();
     <header class="director-heading">
       <div>
         <h1>Passenger Records</h1>
-        <p>Review and maintain traveler manifests linked to reservations.</p>
+        <p><?= $assignedNation !== null ? 'Review and maintain traveler manifests for ' . htmlspecialchars($assignedNation, ENT_QUOTES, 'UTF-8') . '.' : 'Review and maintain traveler manifests linked to reservations.' ?></p>
       </div>
       <a class="director-button director-button-secondary" href="director-dashboard.php">Back to Dashboard</a>
     </header>

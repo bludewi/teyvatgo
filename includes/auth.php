@@ -19,7 +19,17 @@ function customer_is_authenticated(): bool
 function director_is_authenticated(): bool
 {
     return isset($_SESSION['user_id'], $_SESSION['role'])
-        && $_SESSION['role'] === 'Director';
+        && in_array($_SESSION['role'], ['Director', 'Staff'], true);
+}
+
+function current_assigned_nation(): ?string
+{
+    if (($_SESSION['role'] ?? '') !== 'Staff') {
+        return null; // Director sees all nations
+    }
+
+    $nation = trim((string)($_SESSION['assigned_nation'] ?? ''));
+    return ($nation === '' || $nation === 'All Nations') ? null : $nation;
 }
 
 function safe_return_to($destination): string
@@ -128,7 +138,7 @@ function start_customer_session(array $user): void
 
 function start_role_session(array $user, string $role): void
 {
-    if (!in_array($role, ['customer', 'Director'], true)) {
+    if (!in_array($role, ['customer', 'Director', 'Staff'], true)) {
         throw new InvalidArgumentException('Unsupported account role.');
     }
 
@@ -139,6 +149,7 @@ function start_role_session(array $user, string $role): void
     $_SESSION['user_id'] = (int)$user['user_id'];
     $_SESSION['full_name'] = $user['full_name'];
     $_SESSION['role'] = $role;
+    $_SESSION['assigned_nation'] = $user['assigned_nation'] ?? 'All Nations';
 
     if ($role === 'customer' && is_array($pendingDrafts)) {
         $_SESSION['booking_drafts'] = $pendingDrafts;
